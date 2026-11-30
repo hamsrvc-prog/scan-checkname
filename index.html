@@ -60,7 +60,12 @@
     padding: 12px 0; border-bottom: 1px solid #eef1f5;
   }
   .muted { color: #64748b; font-size: 13px; }
-  #reader { width: 100%; border-radius: 14px; overflow: hidden; }
+  #reader { width: 100%; border-radius: 14px; overflow: hidden; position: relative; }
+  #reader.scanning-busy::after {
+    content: "⏳ กำลังบันทึก...";
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(15,23,42,.55); color: #fff; font-size: 16px; font-weight: bold;
+  }
   .mode-panel { display: none; }
   .mode-panel.active { display: block; }
 </style>
@@ -134,6 +139,7 @@
   let roster = [];
   let html5QrCode = null;
   let apiUrl = '';
+  let currentMode = 'camera';
 
   function getStoredApiUrl() {
     try { return localStorage.getItem('scanApiUrl') || ''; } catch (e) { return ''; }
@@ -163,7 +169,7 @@
     location.reload();
   }
 
-  function apiCall(action, params) {
+  function apiCall(action, params, _isRetry) {
     params = params || {};
     const qs = Object.keys(params).map(function (k) {
       return encodeURIComponent(k) + '=' + encodeURIComponent(params[k]);
@@ -172,6 +178,18 @@
     return fetch(url).then(function (res) {
       if (!res.ok) throw new Error('เซิร์ฟเวอร์ตอบกลับผิดพลาด (' + res.status + ')');
       return res.json();
+    }).catch(function (err) {
+      // "Load failed" (iOS/Safari) หรือ "Failed to fetch" (Chrome) คือข้อผิดพลาดระดับเครือข่าย
+      // (ต่อเซิร์ฟเวอร์ไม่ติดเลย) ต่างจากกรณี !res.ok ด้านบนที่เซิร์ฟเวอร์ตอบกลับมาแล้วแต่ไม่สำเร็จ
+      // มักเกิดจากเน็ต/WiFi ของโรงเรียนสะดุดแวบเดียวตอนเช้าที่คนใช้งานพร้อมกันเยอะ
+      // ลองยิงซ้ำให้อัตโนมัติอีก 1 ครั้งก่อนถือว่าล้มเหลวจริง ครูจะได้ไม่ต้องแตะหน้าจอเองทุกครั้งที่เน็ตสะดุด
+      const msg = (err && err.message) || '';
+      const isNetworkLevel = msg.indexOf('เซิร์ฟเวอร์ตอบกลับผิดพลาด') === -1;
+      if (isNetworkLevel && !_isRetry) {
+        return new Promise(function (resolve) { setTimeout(resolve, 1200); })
+          .then(function () { return apiCall(action, params, true); });
+      }
+      throw err;
     });
   }
 
@@ -240,6 +258,8 @@
     if (!lastScanCode) return;
     const code = lastScanCode;
     lastScanCode = null;
+    // เคลียร์ตัวกันสแกนซ้ำของรหัสนี้ด้วย เผื่อครูจะสแกนบัตรใบเดิมซ้ำทันทีหลังกดยกเลิก
+    if (lastDecodedCode === code) lastDecodedCode = null;
     document.getElementById('overlay').className = 'result-overlay';
     apiCall('undoTodayAttendance', { code: code }).then(function (res) {
       showOverlay(res.ok ? 'dup' : 'err', res.ok ? '↩️' : '❌', res.ok ? 'ยกเลิกแล้ว' : 'ยกเลิกไม่สำเร็จ', res.message, false);
@@ -262,6 +282,7 @@
   }
 
   function handleResult(res) {
+    resumeCameraAfterScan();
     if (res.status === 'ok') {
       const icon = res.attendanceStatus === 'สาย' ? '⏰' : '✅';
       const cls = res.attendanceStatus === 'สาย' ? 'late' : 'ok';
@@ -274,25 +295,75 @@
     }
   }
 
+  function handleResultFailure(err) {
+    resumeCameraAfterScan();
+    showOverlay('err', '❌', 'ไม่สำเร็จ', (err && err.message) || 'เชื่อมต่อไม่สำเร็จ ลองใหม่อีกครั้ง', false);
+  }
+
   function submitCode(code) {
-    apiCall('recordAttendance', { code: code }).then(handleResult).catch(function (err) {
-      showOverlay('err', '❌', 'ไม่สำเร็จ', err.message);
-    });
+    if (scanPending) return; // กำลังรอผลคำขอก่อนหน้าอยู่ (ทุกโหมด) ห้ามยิงซ้อน
+    pauseCameraWhilePending();
+    apiCall('recordAttendance', { code: code }).then(handleResult).catch(handleResultFailure);
   }
   function submitManual(code) {
-    apiCall('recordAttendanceManual', { code: code }).then(handleResult).catch(function (err) {
-      showOverlay('err', '❌', 'ไม่สำเร็จ', err.message);
-    });
+    if (scanPending) return;
+    pauseCameraWhilePending();
+    apiCall('recordAttendanceManual', { code: code }).then(handleResult).catch(handleResultFailure);
   }
 
   // ---- โหมดกล้อง ----
+  // กล้องจะยิง callback ซ้ำ ๆ ได้หลายรอบต่อวินาทีตราบใดที่ QR ใบเดิมยังอยู่ในเฟรม
+  // (เช่น เด็กถือบัตรนิ่งอยู่ 1-2 วินาที) ถ้าไม่กันไว้ จะยิง recordAttendance ซ้ำรัว ๆ จนระบบรับคำขอ
+  // ค้างคิวจนล็อกหมดเวลา (ขึ้น "ระบบกำลังบันทึกรายการอื่นอยู่...") หรือได้คำตอบ "ซ้ำ" กลับมาถี่ ๆ
+  let lastDecodedCode = null;
+  let lastDecodedAt = 0;
+  const SCAN_DEBOUNCE_MS = 30000;
+  // ตัวกันยิงซ้ำอีกชั้น: ระหว่างที่ยังรอผลจาก apiCall กลับมา (เน็ตช้า/Apps Script หน่วง)
+  // ห้ามส่งคำขอใหม่เด็ดขาด ไม่ว่าจะเป็นบัตรใบเดิมหรือใบใหม่ก็ตาม เพื่อไม่ให้ยิงซ้อนกันจนบันทึกซ้ำ
+  // และหยุดกล้องไม่ให้ถอดรหัสต่อระหว่างรอ จะได้ไม่ค้าง/หน่วงให้เห็น
+  let scanPending = false;
+  let scanPendingSafetyTimer = null;
+
+  function pauseCameraWhilePending() {
+    scanPending = true;
+    if (html5QrCode) {
+      try { html5QrCode.pause(true); } catch (e) { /* บางเบราว์เซอร์อาจยังไม่พร้อม ไม่ต้องทำอะไร */ }
+    }
+    const reader = document.getElementById('reader');
+    if (reader) reader.classList.add('scanning-busy');
+    // กันพลาด: เผื่อ callback ไม่กลับมาเลยไม่ว่าด้วยเหตุผลใด (เน็ตหลุด/แท็บถูกพักโดย OS)
+    // ปลดล็อกให้สแกนต่อได้อัตโนมัติหลัง 20 วิ จะได้ไม่ค้างแบบกู้ไม่ได้
+    if (scanPendingSafetyTimer) clearTimeout(scanPendingSafetyTimer);
+    scanPendingSafetyTimer = setTimeout(resumeCameraAfterScan, 20000);
+  }
+
+  function resumeCameraAfterScan() {
+    scanPending = false;
+    if (scanPendingSafetyTimer) { clearTimeout(scanPendingSafetyTimer); scanPendingSafetyTimer = null; }
+    const reader = document.getElementById('reader');
+    if (reader) reader.classList.remove('scanning-busy');
+    if (html5QrCode && currentMode === 'camera') {
+      try { html5QrCode.resume(); } catch (e) { /* ไม่ต้องทำอะไร */ }
+    }
+  }
+
   function startCamera() {
     if (html5QrCode) return;
     html5QrCode = new Html5Qrcode('reader');
     html5QrCode.start(
       { facingMode: 'environment' },
       { fps: 10, qrbox: 230 },
-      function (decodedText) { submitCode(decodedText.trim()); },
+      function (decodedText) {
+        if (scanPending) return; // กำลังรอผลคำขอก่อนหน้าอยู่ ห้ามยิงซ้อน (กันไว้ก่อนเรียก submitCode ด้วย)
+        const code = decodedText.trim();
+        const now = Date.now();
+        if (code === lastDecodedCode && (now - lastDecodedAt) < SCAN_DEBOUNCE_MS) {
+          return; // บัตรใบเดิม เพิ่งสแกนไปหมาด ๆ ไม่ต้องยิงซ้ำ
+        }
+        lastDecodedCode = code;
+        lastDecodedAt = now;
+        submitCode(code);
+      },
       function () { /* ignore scan-frame errors */ }
     ).catch(function (err) {
       document.getElementById('reader').innerHTML =
@@ -322,6 +393,7 @@
       btn.classList.add('active');
       document.querySelectorAll('.mode-panel').forEach(function (p) { p.classList.remove('active'); });
       const mode = btn.dataset.mode;
+      currentMode = mode;
       document.getElementById('mode-' + mode).classList.add('active');
       if (mode === 'camera') { startCamera(); } else { stopCamera(); }
       if (mode === 'device') { setTimeout(function () { deviceInput.focus(); }, 100); }
