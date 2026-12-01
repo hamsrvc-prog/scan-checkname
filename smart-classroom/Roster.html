@@ -32,6 +32,21 @@
     </div>
 
     <div class="card">
+      <h2>วางรายชื่อ (คัดลอกจาก Excel/Google Sheets)</h2>
+      <div class="sub">
+        คัดลอกเซลล์ที่มีรายชื่อแล้ววางลงช่องนี้ได้เลย — หนึ่งบรรทัดต่อนักเรียนหนึ่งคน เรียงเป็น
+        <b>ชื่อ-นามสกุล</b>, ชื่อเล่น (ไม่บังคับ), รหัสนักศึกษา (ไม่บังคับ) คั่นด้วย Tab (ถ้าวางจากตารางโดยตรง จะมี Tab คั่นให้เองอยู่แล้ว)
+        หรือจะวางเป็นชื่อล้วนบรรทัดละชื่อก็ได้<br>
+        ตัวอย่าง: <code>สมชาย ใจดี&#9;หมู&#9;12345</code>
+      </div>
+      <textarea id="paste-input" rows="6" style="width:100%;font-family:inherit;font-size:14px;" placeholder="วางรายชื่อที่นี่..."></textarea>
+      <div class="row" style="margin-top:10px;">
+        <button class="btn" id="paste-btn">⬇️ นำเข้าจากที่วาง</button>
+      </div>
+      <div id="paste-result" class="sub" style="margin-top:10px;"></div>
+    </div>
+
+    <div class="card">
       <h2 id="form-title">➕ เพิ่มนักเรียนใหม่ (ห้อง <?= classroom.name ?>)</h2>
       <div class="row">
         <input type="hidden" id="f-no">
@@ -134,6 +149,23 @@
         showToast('บันทึกเรียบร้อย', 'ok');
         resetForm();
         loadRoster();
+      });
+    };
+
+    document.getElementById('paste-btn').onclick = function () {
+      var text = document.getElementById('paste-input').value;
+      if (!text.trim()) { showToast('วางรายชื่อก่อนนำเข้า', 'err'); return; }
+      runServer('importRosterFromPaste', [CLASSROOM_ID, text], { button: document.getElementById('paste-btn') }).then(function (res) {
+        var box = document.getElementById('paste-result');
+        if (!res.ok) {
+          box.innerHTML = '<span class="pill bad">นำเข้าไม่สำเร็จ</span> ' + escapeHtml(res.message);
+          showToast(res.message, 'err');
+        } else {
+          box.innerHTML = '<span class="pill ok">สำเร็จ</span> เพิ่มใหม่ ' + res.added + ' คน · ข้ามซ้ำ ' + res.skipped + ' คน · จากทั้งหมด ' + res.total + ' รายการ';
+          showToast('นำเข้ารายชื่อสำเร็จ', 'ok');
+          document.getElementById('paste-input').value = '';
+          loadRoster();
+        }
       });
     };
 

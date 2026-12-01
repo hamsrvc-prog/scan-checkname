@@ -467,6 +467,45 @@ function importRosterFromInput(classroomId, input) {
   return { ok: true, added: added, skipped: skipped, total: rows.length, source: sourceDesc };
 }
 
+// นำเข้ารายชื่อจากข้อความที่คัดลอกมาวาง (เช่น จาก Excel/Google Sheets)
+// หนึ่งบรรทัดต่อนักเรียนหนึ่งคน คั่นแต่ละช่องด้วย Tab (วางจากตารางโดยตรง) หรือจุลภาค
+// เรียงเป็น: ชื่อ-นามสกุล, ชื่อเล่น (ไม่บังคับ), รหัสนักศึกษา (ไม่บังคับ)
+// ถ้าวางมาเป็นชื่อล้วนบรรทัดละชื่อ (ไม่มี Tab/จุลภาค) ก็ใช้ได้เช่นกัน
+function importRosterFromPaste(classroomId, text) {
+  const lines = String(text || '').split(/\r\n|\r|\n/).map(function (l) { return l.trim(); }).filter(function (l) { return l !== ''; });
+  if (!lines.length) return { ok: false, message: 'ไม่พบรายชื่อที่วางมา' };
+
+  const rows = lines.map(function (line) {
+    const parts = (line.indexOf('\t') !== -1 ? line.split('\t') : line.split(',')).map(function (p) { return String(p || '').trim(); });
+    return { name: parts[0] || '', nick: parts[1] || '', code: parts[2] || '' };
+  }).filter(function (r) { return r.name !== ''; });
+  if (!rows.length) return { ok: false, message: 'ไม่พบชื่อ-นามสกุลในข้อความที่วางมา' };
+
+  const sheet = getSheet_('ROSTER');
+  const existing = getRoster(classroomId);
+  const existingCodes = {};
+  existing.forEach(function (s) { if (s.code) existingCodes[String(s.code).trim()] = true; });
+  const existingNames = {};
+  existing.forEach(function (s) { existingNames[String(s.name).trim()] = true; });
+
+  let no = nextRosterNo_(sheet, classroomId);
+  let added = 0, skipped = 0;
+  const toAppend = [];
+  rows.forEach(function (r) {
+    const dupe = (r.code && existingCodes[r.code]) || (!r.code && existingNames[r.name]);
+    if (dupe) { skipped++; return; }
+    toAppend.push([classroomId, no, r.code, r.name, r.nick, '']);
+    if (r.code) existingCodes[r.code] = true;
+    existingNames[r.name] = true;
+    no++;
+    added++;
+  });
+  if (toAppend.length) {
+    sheet.getRange(sheet.getLastRow() + 1, 1, toAppend.length, 6).setValues(toAppend);
+  }
+  return { ok: true, added: added, skipped: skipped, total: rows.length };
+}
+
 function assignByTitle_(rec, title, value) {
   const t = String(title || '');
   if (t.indexOf('ชื่อ-นามสกุล') !== -1 || t.indexOf('ชื่อ - นามสกุล') !== -1 || (t.indexOf('ชื่อ') !== -1 && t.indexOf('นามสกุล') !== -1)) {
