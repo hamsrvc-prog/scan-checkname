@@ -6,14 +6,14 @@
 </head>
 <body>
 <div class="app-shell">
-  <?!= include('Nav', {config: config, appUrl: appUrl, currentPage: 'Roster', classrooms: classrooms, subjects: subjects, classroomId: classroomId, subjectId: subjectId, pin: pin}); ?>
+  <?!= include('Nav', {config: config, appUrl: appUrl, currentPage: 'Roster', classrooms: classrooms, subjects: subjects, classroomId: classroomId, subjectId: subjectId}); ?>
   <div class="main">
 
     <? if (!classroomId) { ?>
     <div class="card">
       <h2>ยังไม่มีห้องเรียน</h2>
       <div class="sub">กรุณาไปตั้งค่าห้องเรียนก่อน จึงจะเพิ่มรายชื่อนักเรียนได้</div>
-      <a class="btn" href="<?= appUrl ?>?page=Setup&pin=<?= pin ?>">⚙️ ไปตั้งค่าห้องเรียน</a>
+      <a class="btn" href="<?= appUrl ?>?page=Setup">⚙️ ไปตั้งค่าห้องเรียน</a>
     </div>
     <? } else { ?>
 

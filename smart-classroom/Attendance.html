@@ -6,14 +6,14 @@
 </head>
 <body>
 <div class="app-shell">
-  <?!= include('Nav', {config: config, appUrl: appUrl, currentPage: 'Attendance', classrooms: classrooms, subjects: subjects, classroomId: classroomId, subjectId: subjectId, pin: pin}); ?>
+  <?!= include('Nav', {config: config, appUrl: appUrl, currentPage: 'Attendance', classrooms: classrooms, subjects: subjects, classroomId: classroomId, subjectId: subjectId}); ?>
   <div class="main">
 
     <? if (!classroomId || !subjectId) { ?>
     <div class="card">
       <h2>ยังไม่พร้อมเช็คชื่อ</h2>
       <div class="sub">กรุณาเลือก/ตั้งค่าห้องเรียนและรายวิชาที่แถบด้านบนก่อน</div>
-      <a class="btn" href="<?= appUrl ?>?page=Setup&pin=<?= pin ?>">⚙️ ไปตั้งค่าห้องเรียน</a>
+      <a class="btn" href="<?= appUrl ?>?page=Setup">⚙️ ไปตั้งค่าห้องเรียน</a>
     </div>
     <? } else { ?>
 
