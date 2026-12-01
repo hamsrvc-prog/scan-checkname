@@ -29,6 +29,11 @@
         <button class="btn" id="import-btn">⬇️ นำเข้ารายชื่อ</button>
       </div>
       <div id="import-result" class="sub" style="margin-top:10px;"></div>
+      <div class="row" style="margin-top:12px;border-top:1px solid var(--gray-300);padding-top:12px;">
+        <span class="sub" style="margin:0;">ยังไม่มีชีตรายชื่อ? สร้างชีตเปล่าที่มีหัวตารางให้พร้อมกรอกได้เลย</span>
+        <button class="btn secondary" id="create-template-btn">📝 สร้างชีตเปล่าไว้กรอกรายชื่อ</button>
+      </div>
+      <div id="template-result" class="sub" style="margin-top:10px;"></div>
     </div>
 
     <div class="card">
@@ -149,6 +154,15 @@
         showToast('บันทึกเรียบร้อย', 'ok');
         resetForm();
         loadRoster();
+      });
+    };
+
+    document.getElementById('create-template-btn').onclick = function () {
+      runServer('createRosterTemplateSheet', [], { button: document.getElementById('create-template-btn') }).then(function (res) {
+        var box = document.getElementById('template-result');
+        box.innerHTML = '<span class="pill ok">สร้างแล้ว</span> <a href="' + res.url + '" target="_blank" rel="noopener"><b>เปิดชีตเปล่าเพื่อกรอกรายชื่อ ↗</b></a> — กรอกเสร็จแล้วคัดลอกลิงก์มาวางที่ช่อง "นำเข้ารายชื่อ" ด้านบนได้เลย';
+        showToast('สร้างชีตเปล่าแล้ว เปิดในแท็บใหม่', 'ok');
+        window.open(res.url, '_blank');
       });
     };
 

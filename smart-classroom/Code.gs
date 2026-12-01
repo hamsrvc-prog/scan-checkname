@@ -517,6 +517,22 @@ function assignByTitle_(rec, title, value) {
   }
 }
 
+// สร้างชีตเปล่าไฟล์ใหม่ (แยกจากชีตข้อมูลหลักของระบบ) พร้อมหัวตารางสำเร็จรูป
+// ให้ครูเปิดไปกรอกรายชื่อ (หรือส่งต่อให้คนอื่นช่วยกรอก) แล้วค่อยวางลิงก์กลับมานำเข้าที่หน้ารายชื่อนักเรียน
+function createRosterTemplateSheet() {
+  const name = 'แบบฟอร์มกรอกรายชื่อนักเรียน ' + Utilities.formatDate(new Date(), Session.getScriptTimeZone() || 'Asia/Bangkok', 'yyyy-MM-dd HH:mm');
+  const ss = SpreadsheetApp.create(name);
+  const sheet = ss.getSheets()[0];
+  sheet.setName('รายชื่อ');
+  const headers = ['ชื่อ-นามสกุล', 'ชื่อเล่น', 'รหัสนักศึกษา'];
+  sheet.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold').setBackground('#efecfb');
+  sheet.setFrozenRows(1);
+  sheet.setColumnWidth(1, 220);
+  sheet.setColumnWidth(2, 140);
+  sheet.setColumnWidth(3, 160);
+  return { ok: true, url: ss.getUrl() };
+}
+
 function extractDriveId_(input) {
   if (!input) return null;
   const s = String(input).trim();
