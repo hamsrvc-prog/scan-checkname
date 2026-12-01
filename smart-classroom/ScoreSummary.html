@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <?!= include('Style'); ?>
+</head>
+<body>
+<div class="app-shell">
+  <?!= include('Nav', {config: config, appUrl: appUrl, currentPage: 'ScoreSummary', classrooms: classrooms, subjects: subjects, classroomId: classroomId, subjectId: subjectId}); ?>
+  <div class="main">
+
+    <? if (!classroomId || !subjectId) { ?>
+    <div class="card">
+      <h2>ยังไม่มีข้อมูลให้สรุป</h2>
+      <div class="sub">กรุณาเลือก/ตั้งค่าห้องเรียนและรายวิชาที่แถบด้านบนก่อน</div>
+    </div>
+    <? } else { ?>
+
+    <div class="card">
+      <h2>สรุปภาพรวมคะแนนเก็บ — <?= classroom.name ?> · <?= subject.name ?></h2>
+      <div class="sub">รวมคะแนนทุกรายการที่บันทึกไว้ในหน้า "บันทึกคะแนน" ของนักเรียนแต่ละคน (ยังเป็นคะแนนดิบ — จะถูกปรับเป็นเต็ม <?= config.MAX_KEEP ?> คะแนนในหน้า "สรุปรวม")</div>
+      <div id="items-row" class="row" style="margin-bottom:10px;"></div>
+      <div class="table-scroll">
+        <table class="grid" id="summary-table">
+          <thead><tr><th>เลขที่</th><th style="text-align:left;">ชื่อ-นามสกุล</th><th>ได้รวม</th><th>เต็มรวม</th><th>% คะแนนเก็บ</th><th>เทียบเป็น /<?= config.MAX_KEEP ?></th></tr></thead>
+          <tbody id="summary-body"><tr><td colspan="6" class="empty">กำลังโหลด...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+    <? } ?>
+
+  </div>
+</div>
+<?!= include('Script'); ?>
+<script>
+  var CLASSROOM_ID = <?!= JSON.stringify(classroomId || '') ?>;
+  var SUBJECT_ID = <?!= JSON.stringify(subjectId || '') ?>;
+  var MAX_KEEP = <?= config.MAX_KEEP ?>;
+
+  if (CLASSROOM_ID && SUBJECT_ID) {
+    runServer('getScoreSummary', [CLASSROOM_ID, SUBJECT_ID]).then(function (data) {
+      var itemsRow = document.getElementById('items-row');
+      if (data.items.length) {
+        itemsRow.innerHTML = '<label>รายการที่บันทึกแล้ว:</label> ' +
+          data.items.map(function (it) { return '<span class="pill muted">' + escapeHtml(it.name) + ' /' + it.max + '</span>'; }).join(' ');
+      } else {
+        itemsRow.innerHTML = '<span class="sub">ยังไม่มีรายการคะแนน — ไปเพิ่มที่หน้า "บันทึกคะแนน"</span>';
+      }
+
+      var body = document.getElementById('summary-body');
+      if (!data.students.length) {
+        body.innerHTML = '<tr><td colspan="6" class="empty">ยังไม่มีรายชื่อนักเรียน</td></tr>';
+        return;
+      }
+      body.innerHTML = data.students.map(function (s) {
+        var scaled = s.max > 0 ? Math.round((s.got / s.max) * MAX_KEEP * 100) / 100 : 0;
+        return '<tr>' +
+          '<td>' + s.no + '</td>' +
+          '<td class="name-cell">' + escapeHtml(s.name) + '</td>' +
+          '<td>' + s.got + '</td>' +
+          '<td>' + s.max + '</td>' +
+          '<td>' + (s.percent === null ? '–' : s.percent + '%') + '</td>' +
+          '<td><b>' + scaled + '</b></td>' +
+          '</tr>';
+      }).join('');
+    });
+  }
+</script>
+</body>
+</html>

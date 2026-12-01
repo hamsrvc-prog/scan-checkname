@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <?!= include('Style'); ?>
+</head>
+<body>
+<div class="app-shell">
+  <?!= include('Nav', {config: config, appUrl: appUrl, currentPage: 'Setup', classrooms: classrooms, subjects: subjects, classroomId: classroomId, subjectId: subjectId}); ?>
+  <div class="main">
+
+    <div class="card">
+      <h2>🏫 ห้องเรียน</h2>
+      <div class="sub">เพิ่มห้องเรียนที่ดูแล ตั้งระดับ (ปวช./ปวส.) และวันเริ่มเปิดเทอม ระบบจะคำนวณจำนวนสัปดาห์เช็คชื่อและวันที่สิ้นสุดให้อัตโนมัติ (แก้จำนวนสัปดาห์เองได้ถ้าต้องการ)</div>
+      <div class="row">
+        <input type="hidden" id="c-id">
+        <input type="text" id="c-name" placeholder="ชื่อห้องเรียน เช่น ปวช.1 การตลาด" style="flex:1;min-width:200px;">
+        <select id="c-level">
+          <option value="ปวช.">ปวช.</option>
+          <option value="ปวส.">ปวส.</option>
+        </select>
+        <label>วันเริ่มเทอม</label>
+        <input type="date" id="c-start">
+        <label>จำนวนสัปดาห์</label>
+        <input type="number" id="c-weeks" min="1" style="width:80px;">
+        <button class="btn success" id="c-save">บันทึกห้องเรียน</button>
+        <button class="btn secondary" id="c-cancel" style="display:none;">ยกเลิก</button>
+      </div>
+      <div class="table-scroll" style="margin-top:14px;">
+        <table class="grid" id="c-table">
+          <thead><tr><th>ชื่อห้องเรียน</th><th>ระดับ</th><th>เริ่มเทอม</th><th>จำนวนสัปดาห์</th><th>คาดว่าสัปดาห์สุดท้ายเริ่ม</th><th>จัดการ</th></tr></thead>
+          <tbody id="c-body"><tr><td colspan="6" class="empty">กำลังโหลด...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>📘 รายวิชา</h2>
+      <div class="sub">รายวิชาใช้ร่วมกันได้หลายห้องเรียน ข้อมูลเช็คชื่อ/คะแนน/สื่อการสอนจะถูกแยกเก็บตาม (ห้องเรียน, รายวิชา) เสมอ</div>
+      <div class="row">
+        <input type="hidden" id="s-id">
+        <input type="text" id="s-name" placeholder="ชื่อรายวิชา" style="flex:1;min-width:200px;">
+        <button class="btn success" id="s-save">บันทึกรายวิชา</button>
+        <button class="btn secondary" id="s-cancel" style="display:none;">ยกเลิก</button>
+      </div>
+      <div class="table-scroll" style="margin-top:14px;">
+        <table class="grid" id="s-table">
+          <thead><tr><th style="text-align:left;">ชื่อวิชา</th><th>จัดการ</th></tr></thead>
+          <tbody id="s-body"><tr><td colspan="2" class="empty">กำลังโหลด...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+</div>
+<?!= include('Script'); ?>
+<script>
+  var LEVEL_WEEKS = <?!= JSON.stringify(config.LEVEL_WEEKS) ?>;
+  var classroomsData = [];
+  var subjectsData = [];
+
+  document.getElementById('c-level').addEventListener('change', function () {
+    if (!document.getElementById('c-id').value) {
+      document.getElementById('c-weeks').value = LEVEL_WEEKS[this.value] || 15;
+    }
+  });
+  document.getElementById('c-weeks').value = LEVEL_WEEKS['ปวช.'];
+
+  function addDays_(dateStr, days) {
+    var d = new Date(dateStr + 'T00:00:00');
+    d.setDate(d.getDate() + days);
+    var m = String(d.getMonth() + 1).padStart(2, '0');
+    var day = String(d.getDate()).padStart(2, '0');
+    return d.getFullYear() + '-' + m + '-' + day;
+  }
+
+  function loadClassrooms() {
+    runServer('listClassrooms', []).then(function (data) {
+      classroomsData = data;
+      var body = document.getElementById('c-body');
+      if (!data.length) { body.innerHTML = '<tr><td colspan="6" class="empty">ยังไม่มีห้องเรียน — เพิ่มห้องแรกด้านบน</td></tr>'; return; }
+      body.innerHTML = data.map(function (c) {
+        var lastWeekDate = c.startDate ? addDays_(c.startDate, (c.weeks - 1) * 7) : '-';
+        return '<tr>' +
+          '<td class="name-cell">' + escapeHtml(c.name) + '</td>' +
+          '<td>' + escapeHtml(c.level) + '</td>' +
+          '<td>' + escapeHtml(c.startDate || '-') + '</td>' +
+          '<td>' + c.weeks + '</td>' +
+          '<td>' + escapeHtml(lastWeekDate) + '</td>' +
+          '<td>' +
+            '<button class="btn small secondary" onclick="editClassroom(\'' + c.id + '\')">แก้ไข</button> ' +
+            '<button class="btn small danger" onclick="removeClassroom(\'' + c.id + '\')">ลบ</button>' +
+          '</td>' +
+          '</tr>';
+      }).join('');
+    });
+  }
+
+  function editClassroom(id) {
+    var c = classroomsData.find(function (x) { return x.id === id; });
+    if (!c) return;
+    document.getElementById('c-id').value = c.id;
+    document.getElementById('c-name').value = c.name;
+    document.getElementById('c-level').value = c.level;
+    document.getElementById('c-start').value = c.startDate;
+    document.getElementById('c-weeks').value = c.weeks;
+    document.getElementById('c-cancel').style.display = 'inline-flex';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function resetClassroomForm() {
+    document.getElementById('c-id').value = '';
+    document.getElementById('c-name').value = '';
+    document.getElementById('c-level').value = 'ปวช.';
+    document.getElementById('c-start').value = '';
+    document.getElementById('c-weeks').value = LEVEL_WEEKS['ปวช.'];
+    document.getElementById('c-cancel').style.display = 'none';
+  }
+  document.getElementById('c-cancel').onclick = resetClassroomForm;
+
+  document.getElementById('c-save').onclick = function () {
+    var name = document.getElementById('c-name').value.trim();
+    if (!name) { showToast('กรุณาตั้งชื่อห้องเรียน', 'err'); return; }
+    var classroom = {
+      id: document.getElementById('c-id').value || null,
+      name: name,
+      level: document.getElementById('c-level').value,
+      startDate: document.getElementById('c-start').value,
+      weeks: document.getElementById('c-weeks').value
+    };
+    runServer('saveClassroom', [classroom], { button: document.getElementById('c-save') }).then(function (res) {
+      if (!res.ok) { showToast(res.message || 'บันทึกไม่สำเร็จ', 'err'); return; }
+      showToast('บันทึกห้องเรียนแล้ว', 'ok');
+      resetClassroomForm();
+      loadClassrooms();
+    });
+  };
+
+  function removeClassroom(id) {
+    if (!confirm('ลบห้องเรียนนี้ใช่หรือไม่? (ข้อมูลเช็คชื่อ/คะแนนเดิมของห้องนี้จะยังอยู่ในชีต)')) return;
+    runServer('deleteClassroom', [id]).then(function () { showToast('ลบแล้ว', 'ok'); loadClassrooms(); });
+  }
+
+  function loadSubjects() {
+    runServer('listSubjects', []).then(function (data) {
+      subjectsData = data;
+      var body = document.getElementById('s-body');
+      if (!data.length) { body.innerHTML = '<tr><td colspan="2" class="empty">ยังไม่มีรายวิชา</td></tr>'; return; }
+      body.innerHTML = data.map(function (s) {
+        return '<tr>' +
+          '<td class="name-cell">' + escapeHtml(s.name) + '</td>' +
+          '<td>' +
+            '<button class="btn small secondary" onclick="editSubject(\'' + s.id + '\')">แก้ไข</button> ' +
+            '<button class="btn small danger" onclick="removeSubject(\'' + s.id + '\')">ลบ</button>' +
+          '</td>' +
+          '</tr>';
+      }).join('');
+    });
+  }
+
+  function editSubject(id) {
+    var s = subjectsData.find(function (x) { return x.id === id; });
+    if (!s) return;
+    document.getElementById('s-id').value = s.id;
+    document.getElementById('s-name').value = s.name;
+    document.getElementById('s-cancel').style.display = 'inline-flex';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  function resetSubjectForm() {
+    document.getElementById('s-id').value = '';
+    document.getElementById('s-name').value = '';
+    document.getElementById('s-cancel').style.display = 'none';
+  }
+  document.getElementById('s-cancel').onclick = resetSubjectForm;
+
+  document.getElementById('s-save').onclick = function () {
+    var name = document.getElementById('s-name').value.trim();
+    if (!name) { showToast('กรุณาตั้งชื่อรายวิชา', 'err'); return; }
+    var subject = { id: document.getElementById('s-id').value || null, name: name };
+    runServer('saveSubject', [subject], { button: document.getElementById('s-save') }).then(function (res) {
+      if (!res.ok) { showToast(res.message || 'บันทึกไม่สำเร็จ', 'err'); return; }
+      showToast('บันทึกรายวิชาแล้ว', 'ok');
+      resetSubjectForm();
+      loadSubjects();
+    });
+  };
+
+  function removeSubject(id) {
+    if (!confirm('ลบรายวิชานี้ใช่หรือไม่? (ข้อมูลเดิมของวิชานี้จะยังอยู่ในชีต)')) return;
+    runServer('deleteSubject', [id]).then(function () { showToast('ลบแล้ว', 'ok'); loadSubjects(); });
+  }
+
+  loadClassrooms();
+  loadSubjects();
+</script>
+</body>
+</html>

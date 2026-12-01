@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <?!= include('Style'); ?>
+</head>
+<body>
+<div class="app-shell">
+  <?!= include('Nav', {config: config, appUrl: appUrl, currentPage: 'Roster', classrooms: classrooms, subjects: subjects, classroomId: classroomId, subjectId: subjectId}); ?>
+  <div class="main">
+
+    <? if (!classroomId) { ?>
+    <div class="card">
+      <h2>ยังไม่มีห้องเรียน</h2>
+      <div class="sub">กรุณาไปตั้งค่าห้องเรียนก่อน จึงจะเพิ่มรายชื่อนักเรียนได้</div>
+      <a class="btn" href="<?= appUrl ?>?page=Setup">⚙️ ไปตั้งค่าห้องเรียน</a>
+    </div>
+    <? } else { ?>
+
+    <div class="card">
+      <h2>นำเข้ารายชื่อจาก Google ฟอร์ม</h2>
+      <div class="sub">
+        วางลิงก์ "ชีตคำตอบ" ของฟอร์ม (แนะนำ — เปิดฟอร์ม → แท็บการตอบกลับ → คลิกไอคอน Sheets สีเขียว → คัดลอกลิงก์)
+        หรือลิงก์แก้ไขฟอร์มก็ได้ ระบบจะดึงคอลัมน์ "ชื่อ-นามสกุล / ชื่อเล่น / รหัสนักศึกษา" มาเติมอัตโนมัติ
+        และข้ามรายชื่อที่มีรหัสซ้ำกับที่มีอยู่แล้วในห้องนี้
+      </div>
+      <div class="row">
+        <input type="text" id="import-input" placeholder="วางลิงก์ที่นี่..." style="flex:1;min-width:260px;">
+        <button class="btn" id="import-btn">⬇️ นำเข้ารายชื่อ</button>
+      </div>
+      <div id="import-result" class="sub" style="margin-top:10px;"></div>
+    </div>
+
+    <div class="card">
+      <h2 id="form-title">➕ เพิ่มนักเรียนใหม่ (ห้อง <?= classroom.name ?>)</h2>
+      <div class="row">
+        <input type="hidden" id="f-no">
+        <input type="text" id="f-code" placeholder="รหัสนักศึกษา" style="width:140px;">
+        <input type="text" id="f-name" placeholder="ชื่อ-นามสกุล" style="flex:1;min-width:180px;">
+        <input type="text" id="f-nick" placeholder="ชื่อเล่น" style="width:120px;">
+        <input type="text" id="f-note" placeholder="หมายเหตุ (ถ้ามี)" style="width:160px;">
+        <button class="btn success" id="save-btn">บันทึก</button>
+        <button class="btn secondary" id="cancel-btn" style="display:none;">ยกเลิก</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>รายชื่อนักเรียนทั้งหมด (<span id="student-count">0</span> คน)</h2>
+      <div class="table-scroll">
+        <table class="grid" id="roster-table">
+          <thead>
+            <tr><th>เลขที่</th><th>รหัส</th><th>ชื่อ-นามสกุล</th><th>ชื่อเล่น</th><th>หมายเหตุ</th><th>จัดการ</th></tr>
+          </thead>
+          <tbody id="roster-body"><tr><td colspan="6" class="empty">กำลังโหลด...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+    <? } ?>
+
+  </div>
+</div>
+<?!= include('Script'); ?>
+<script>
+  var CLASSROOM_ID = <?!= JSON.stringify(classroomId || '') ?>;
+  var roster = [];
+
+  function loadRoster() {
+    if (!CLASSROOM_ID) return;
+    runServer('getRoster', [CLASSROOM_ID]).then(function (data) {
+      roster = data;
+      renderRoster();
+    });
+  }
+
+  function renderRoster() {
+    document.getElementById('student-count').textContent = roster.length;
+    var body = document.getElementById('roster-body');
+    if (!roster.length) {
+      body.innerHTML = '<tr><td colspan="6" class="empty">ยังไม่มีรายชื่อนักเรียนในห้องนี้ — เพิ่มด้วยตนเองหรือนำเข้าจากฟอร์มด้านบน</td></tr>';
+      return;
+    }
+    body.innerHTML = roster.map(function (s) {
+      return '<tr>' +
+        '<td>' + s.no + '</td>' +
+        '<td>' + escapeHtml(s.code) + '</td>' +
+        '<td class="name-cell">' + escapeHtml(s.name) + '</td>' +
+        '<td>' + escapeHtml(s.nick) + '</td>' +
+        '<td>' + escapeHtml(s.note) + '</td>' +
+        '<td>' +
+          '<button class="btn small secondary" onclick="editStudent(' + s.no + ')">แก้ไข</button> ' +
+          '<button class="btn small danger" onclick="removeStudent(' + s.no + ')">ลบ</button>' +
+        '</td>' +
+        '</tr>';
+    }).join('');
+  }
+
+  function editStudent(no) {
+    var s = roster.find(function (r) { return r.no === no; });
+    if (!s) return;
+    document.getElementById('f-no').value = s.no;
+    document.getElementById('f-code').value = s.code;
+    document.getElementById('f-name').value = s.name;
+    document.getElementById('f-nick').value = s.nick;
+    document.getElementById('f-note').value = s.note;
+    document.getElementById('form-title').textContent = '✏️ แก้ไขนักเรียนเลขที่ ' + s.no;
+    document.getElementById('cancel-btn').style.display = 'inline-flex';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function resetForm() {
+    document.getElementById('f-no').value = '';
+    document.getElementById('f-code').value = '';
+    document.getElementById('f-name').value = '';
+    document.getElementById('f-nick').value = '';
+    document.getElementById('f-note').value = '';
+    document.getElementById('form-title').textContent = '➕ เพิ่มนักเรียนใหม่';
+    document.getElementById('cancel-btn').style.display = 'none';
+  }
+
+  if (CLASSROOM_ID) {
+    document.getElementById('cancel-btn').onclick = resetForm;
+
+    document.getElementById('save-btn').onclick = function () {
+      var name = document.getElementById('f-name').value.trim();
+      if (!name) { showToast('กรุณากรอกชื่อ-นามสกุล', 'err'); return; }
+      var student = {
+        no: document.getElementById('f-no').value ? Number(document.getElementById('f-no').value) : null,
+        code: document.getElementById('f-code').value.trim(),
+        name: name,
+        nick: document.getElementById('f-nick').value.trim(),
+        note: document.getElementById('f-note').value.trim()
+      };
+      runServer('saveStudent', [CLASSROOM_ID, student], { button: document.getElementById('save-btn') }).then(function () {
+        showToast('บันทึกเรียบร้อย', 'ok');
+        resetForm();
+        loadRoster();
+      });
+    };
+
+    document.getElementById('import-btn').onclick = function () {
+      var val = document.getElementById('import-input').value.trim();
+      if (!val) { showToast('วางลิงก์ก่อนนำเข้า', 'err'); return; }
+      runServer('importRosterFromInput', [CLASSROOM_ID, val], { button: document.getElementById('import-btn') }).then(function (res) {
+        var box = document.getElementById('import-result');
+        if (!res.ok) {
+          box.innerHTML = '<span class="pill bad">นำเข้าไม่สำเร็จ</span> ' + escapeHtml(res.message);
+          showToast(res.message, 'err');
+        } else {
+          box.innerHTML = '<span class="pill ok">สำเร็จ</span> เพิ่มใหม่ ' + res.added + ' คน · ข้ามซ้ำ ' + res.skipped +
+            ' คน · จากทั้งหมด ' + res.total + ' รายการ (' + escapeHtml(res.source) + ')';
+          showToast('นำเข้ารายชื่อสำเร็จ', 'ok');
+          loadRoster();
+        }
+      });
+    };
+
+    loadRoster();
+  }
+
+  function removeStudent(no) {
+    if (!confirm('ลบนักเรียนเลขที่ ' + no + ' ใช่หรือไม่? (ข้อมูลเช็คชื่อ/คะแนนเดิมของคนนี้จะยังอยู่ในชีต)')) return;
+    runServer('deleteStudent', [CLASSROOM_ID, no]).then(function () {
+      showToast('ลบแล้ว', 'ok');
+      loadRoster();
+    });
+  }
+</script>
+</body>
+</html>

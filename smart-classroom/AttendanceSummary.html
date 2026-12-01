@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <?!= include('Style'); ?>
+</head>
+<body>
+<div class="app-shell">
+  <?!= include('Nav', {config: config, appUrl: appUrl, currentPage: 'AttendanceSummary', classrooms: classrooms, subjects: subjects, classroomId: classroomId, subjectId: subjectId}); ?>
+  <div class="main">
+
+    <? if (!classroomId || !subjectId) { ?>
+    <div class="card">
+      <h2>ยังไม่มีข้อมูลให้สรุป</h2>
+      <div class="sub">กรุณาเลือก/ตั้งค่าห้องเรียนและรายวิชาที่แถบด้านบนก่อน</div>
+    </div>
+    <? } else { ?>
+
+    <div class="card">
+      <h2>สรุปการเช็คชื่อ — <?= classroom.name ?> · <?= subject.name ?></h2>
+      <div class="sub">% เข้าเรียน คำนวณจาก (มา + สาย) ÷ จำนวนสัปดาห์ที่เช็คชื่อแล้ว ของนักเรียนแต่ละคน (ทั้งหมด <?= classroom.weeks ?> สัปดาห์ เริ่ม <?= classroom.startDate || '-' ?>)</div>
+      <div class="table-scroll">
+        <table class="grid" id="summary-table">
+          <thead><tr><td colspan="99" class="empty">กำลังโหลด...</td></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="legend">
+        <span><span class="dot" style="background:#2fa65a;"></span>มา</span>
+        <span><span class="dot" style="background:#e0483f;"></span>ขาด</span>
+        <span><span class="dot" style="background:#dd9a1b;"></span>ลา</span>
+        <span><span class="dot" style="background:#c24e86;"></span>สาย</span>
+        <span>–  ยังไม่เช็คชื่อ</span>
+        <span><span class="pill bad" style="margin:0;">เสี่ยง</span> ต่ำกว่า <?= config.ATTEND_RISK ?>%</span>
+        <span><span class="pill warn" style="margin:0;">ต้องติดตาม</span> <?= config.ATTEND_RISK ?>-<?= config.ATTEND_WATCH - 1 ?>%</span>
+        <span><span class="pill ok" style="margin:0;">ปกติ</span> <?= config.ATTEND_WATCH ?>%+</span>
+      </div>
+    </div>
+    <? } ?>
+
+  </div>
+</div>
+<?!= include('Script'); ?>
+<script>
+  var CLASSROOM_ID = <?!= JSON.stringify(classroomId || '') ?>;
+  var SUBJECT_ID = <?!= JSON.stringify(subjectId || '') ?>;
+  var statusColor = { 'มา': '#2fa65a', 'ขาด': '#e0483f', 'ลา': '#dd9a1b', 'สาย': '#c24e86' };
+
+  function flagPill(flag) {
+    if (flag === 'เสี่ยง') return '<span class="pill bad">เสี่ยง</span>';
+    if (flag === 'ต้องติดตาม') return '<span class="pill warn">ต้องติดตาม</span>';
+    if (flag === 'ปกติ') return '<span class="pill ok">ปกติ</span>';
+    return '<span class="pill muted">–</span>';
+  }
+
+  if (CLASSROOM_ID && SUBJECT_ID) {
+    runServer('getAttendanceSummary', [CLASSROOM_ID, SUBJECT_ID]).then(function (data) {
+      var table = document.getElementById('summary-table');
+      if (!data.students.length) {
+        table.querySelector('thead').innerHTML = '<tr><td class="empty">ยังไม่มีรายชื่อนักเรียน</td></tr>';
+        return;
+      }
+      var thead = '<tr><th>เลขที่</th><th style="text-align:left;">ชื่อ-นามสกุล</th>' +
+        data.weeks.map(function (w) { return '<th>สัปดาห์ ' + w + '</th>'; }).join('') +
+        '<th>มา</th><th>ขาด</th><th>ลา</th><th>สาย</th><th>% เข้าเรียน</th><th>สถานะ</th></tr>';
+      table.querySelector('thead').innerHTML = thead;
+
+      var rows = data.students.map(function (s) {
+        var weekCells = data.weeks.map(function (w) {
+          var st = s.weekStatus[w];
+          if (!st) return '<td style="color:#bbb;">–</td>';
+          return '<td style="background:' + statusColor[st] + '22;color:' + statusColor[st] + ';font-weight:700;">' + st + '</td>';
+        }).join('');
+        return '<tr>' +
+          '<td>' + s.no + '</td>' +
+          '<td class="name-cell">' + escapeHtml(s.name) + '</td>' +
+          weekCells +
+          '<td>' + s.present + '</td><td>' + s.absent + '</td><td>' + s.leave + '</td><td>' + s.late + '</td>' +
+          '<td><b>' + (s.percent === null ? '–' : s.percent + '%') + '</b></td>' +
+          '<td>' + flagPill(s.flag) + '</td>' +
+          '</tr>';
+      }).join('');
+      table.querySelector('tbody').innerHTML = rows;
+    });
+  }
+</script>
+</body>
+</html>

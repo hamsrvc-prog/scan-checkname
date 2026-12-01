@@ -1,0 +1,69 @@
+<div class="topbar">
+  <div class="topbar-inner">
+    <div>
+      <div class="title">🎓 <?= config.APP_TITLE ?></div>
+      <div class="school"><?= config.SCHOOL_NAME ?></div>
+    </div>
+  </div>
+</div>
+<div class="ctx-bar">
+  <div class="ctx-inner">
+    <label>🏫 ห้องเรียน
+      <select id="ctx-classroom"></select>
+    </label>
+    <label>📘 รายวิชา
+      <select id="ctx-subject"></select>
+    </label>
+    <a class="setup-link" href="<?= appUrl ?>?page=Setup&classroom=<?= classroomId ?>&subject=<?= subjectId ?>">⚙️ ตั้งค่าห้องเรียน/รายวิชา</a>
+  </div>
+</div>
+<div class="nav">
+  <div class="nav-inner">
+    <a href="<?= appUrl ?>?page=Menu&classroom=<?= classroomId ?>&subject=<?= subjectId ?>" id="nav-Menu">🏠 หน้าหลัก</a>
+    <a href="<?= appUrl ?>?page=Roster&classroom=<?= classroomId ?>&subject=<?= subjectId ?>" id="nav-Roster">🧑‍🎓 รายชื่อนักเรียน</a>
+    <a href="<?= appUrl ?>?page=Attendance&classroom=<?= classroomId ?>&subject=<?= subjectId ?>" id="nav-Attendance">✅ เช็คชื่อ</a>
+    <a href="<?= appUrl ?>?page=AttendanceSummary&classroom=<?= classroomId ?>&subject=<?= subjectId ?>" id="nav-AttendanceSummary">📅 สรุปการเช็คชื่อ</a>
+    <a href="<?= appUrl ?>?page=ScoreEntry&classroom=<?= classroomId ?>&subject=<?= subjectId ?>" id="nav-ScoreEntry">📝 บันทึกคะแนน</a>
+    <a href="<?= appUrl ?>?page=ScoreSummary&classroom=<?= classroomId ?>&subject=<?= subjectId ?>" id="nav-ScoreSummary">📊 สรุปคะแนนเก็บ</a>
+    <a href="<?= appUrl ?>?page=Affective&classroom=<?= classroomId ?>&subject=<?= subjectId ?>" id="nav-Affective">🌟 จิตพิสัย</a>
+    <a href="<?= appUrl ?>?page=GrandSummary&classroom=<?= classroomId ?>&subject=<?= subjectId ?>" id="nav-GrandSummary">🏁 สรุปรวม</a>
+    <a href="<?= appUrl ?>?page=Materials&classroom=<?= classroomId ?>&subject=<?= subjectId ?>" id="nav-Materials">📚 สื่อการสอน</a>
+  </div>
+</div>
+<script>
+  (function () {
+    var current = "<?= currentPage ?>";
+    var el = document.getElementById('nav-' + current);
+    if (el) el.classList.add('active');
+
+    var classrooms = <?!= JSON.stringify(classrooms || []) ?>;
+    var subjects = <?!= JSON.stringify(subjects || []) ?>;
+    var classroomId = <?!= JSON.stringify(classroomId || '') ?>;
+    var subjectId = <?!= JSON.stringify(subjectId || '') ?>;
+    var appUrl = "<?= appUrl ?>";
+
+    var csel = document.getElementById('ctx-classroom');
+    var ssel = document.getElementById('ctx-subject');
+
+    if (!classrooms.length) {
+      csel.innerHTML = '<option value="">-- ยังไม่มีห้องเรียน --</option>';
+    } else {
+      csel.innerHTML = classrooms.map(function (c) {
+        return '<option value="' + c.id + '"' + (c.id === classroomId ? ' selected' : '') + '>' + c.name + ' (' + c.level + ')</option>';
+      }).join('');
+    }
+    if (!subjects.length) {
+      ssel.innerHTML = '<option value="">-- ยังไม่มีรายวิชา --</option>';
+    } else {
+      ssel.innerHTML = subjects.map(function (s) {
+        return '<option value="' + s.id + '"' + (s.id === subjectId ? ' selected' : '') + '>' + s.name + '</option>';
+      }).join('');
+    }
+
+    function goTo(cId, sId) {
+      window.top.location.href = appUrl + '?page=' + current + '&classroom=' + encodeURIComponent(cId) + '&subject=' + encodeURIComponent(sId);
+    }
+    csel.addEventListener('change', function () { goTo(csel.value, ssel.value); });
+    ssel.addEventListener('change', function () { goTo(csel.value, ssel.value); });
+  })();
+</script>

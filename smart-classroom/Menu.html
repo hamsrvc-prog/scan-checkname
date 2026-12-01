@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <?!= include('Style'); ?>
+</head>
+<body>
+<div class="app-shell">
+  <?!= include('Nav', {config: config, appUrl: appUrl, currentPage: 'Menu', classrooms: classrooms, subjects: subjects, classroomId: classroomId, subjectId: subjectId}); ?>
+  <div class="main">
+
+    <? if (!classroom) { ?>
+    <div class="card">
+      <h2>ยินดีต้อนรับ 👋</h2>
+      <div class="sub">เริ่มต้นใช้งานด้วยการเพิ่มห้องเรียนห้องแรกก่อน ระบบจะคำนวณสัปดาห์เช็คชื่อให้อัตโนมัติตามระดับและวันเริ่มเทอมที่ตั้งไว้</div>
+      <a class="btn" href="<?= appUrl ?>?page=Setup">⚙️ ไปตั้งค่าห้องเรียน</a>
+    </div>
+    <? } else { ?>
+    <div class="card">
+      <h2>ยินดีต้อนรับ 👋</h2>
+      <div class="sub">
+        กำลังดูข้อมูลห้อง <b><?= classroom.name ?></b> (<?= classroom.level ?>) · วิชา <b><?= subject ? subject.name : '-' ?></b><br>
+        เช็คชื่อทั้งหมด <?= classroom.weeks ?> สัปดาห์ · เริ่มเทอมวันที่ <?= classroom.startDate || '-' ?>
+        <? if (classroom.endDate) { ?> · คาดว่าสัปดาห์สุดท้ายเริ่มวันที่ <?= classroom.endDate ?><? } ?>
+      </div>
+      <div class="row">
+        <a class="btn secondary" id="sheet-link" href="#" target="_blank" rel="noopener">📄 เปิดสเปรดชีตข้อมูลดิบ</a>
+        <a class="btn secondary" href="<?= appUrl ?>?page=Setup&classroom=<?= classroomId ?>&subject=<?= subjectId ?>">⚙️ จัดการห้องเรียน/รายวิชาทั้งหมด</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>โครงสร้างคะแนนรวม 100 คะแนน (ต่อ 1 รายวิชา)</h2>
+      <div class="table-scroll">
+        <table class="grid">
+          <tr><th>คะแนนเก็บ</th><th>กลางภาค</th><th>ปลายภาค</th><th>จิตพิสัย</th><th>รวม</th></tr>
+          <tr>
+            <td><?= config.MAX_KEEP ?></td>
+            <td><?= config.MAX_MID ?></td>
+            <td><?= config.MAX_FINAL ?></td>
+            <td><?= config.MAX_AFFECTIVE ?></td>
+            <td><b><?= config.MAX_KEEP + config.MAX_MID + config.MAX_FINAL + config.MAX_AFFECTIVE ?></b></td>
+          </tr>
+        </table>
+      </div>
+      <div class="sub" style="margin-top:10px;">
+        คะแนนเก็บจะถูกคำนวณจากสัดส่วนที่บันทึกไว้ในหน้า "บันทึกคะแนน" แล้วปรับให้เหลือเต็ม <?= config.MAX_KEEP ?> คะแนนโดยอัตโนมัติในหน้า "สรุปรวม"
+        — คะแนนจากเกมในแท็บ "สื่อการสอน" เป็นคะแนนกระตุ้นการเรียนเท่านั้น ไม่ถูกนับรวมในคะแนน 100 เต็มนี้
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>เมนูการใช้งาน</h2>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:10px;">
+        <a class="btn" href="<?= appUrl ?>?page=Roster&classroom=<?= classroomId ?>&subject=<?= subjectId ?>">🧑‍🎓 1. จัดการรายชื่อนักเรียน</a>
+        <a class="btn" href="<?= appUrl ?>?page=Attendance&classroom=<?= classroomId ?>&subject=<?= subjectId ?>">✅ 2. เช็คชื่อประจำสัปดาห์</a>
+        <a class="btn" href="<?= appUrl ?>?page=AttendanceSummary&classroom=<?= classroomId ?>&subject=<?= subjectId ?>">📅 3. สรุปการเช็คชื่อ</a>
+        <a class="btn" href="<?= appUrl ?>?page=ScoreEntry&classroom=<?= classroomId ?>&subject=<?= subjectId ?>">📝 4. บันทึกคะแนนเก็บ</a>
+        <a class="btn" href="<?= appUrl ?>?page=ScoreSummary&classroom=<?= classroomId ?>&subject=<?= subjectId ?>">📊 5. สรุปภาพรวมคะแนนเก็บ</a>
+        <a class="btn" href="<?= appUrl ?>?page=Affective&classroom=<?= classroomId ?>&subject=<?= subjectId ?>">🌟 6. ให้คะแนนจิตพิสัย</a>
+        <a class="btn success" href="<?= appUrl ?>?page=GrandSummary&classroom=<?= classroomId ?>&subject=<?= subjectId ?>">🏁 7. สรุปรวมทั้งหมด</a>
+        <a class="btn" style="background:var(--sky-700);" href="<?= appUrl ?>?page=Materials&classroom=<?= classroomId ?>&subject=<?= subjectId ?>">📚 8. สื่อการสอนประจำวิชา</a>
+      </div>
+    </div>
+    <? } ?>
+  </div>
+</div>
+<?!= include('Script'); ?>
+<script>
+  runServer('getSpreadsheetUrl', []).then(function (url) {
+    var el = document.getElementById('sheet-link');
+    if (el) el.href = url;
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <?!= include('Style'); ?>
+</head>
+<body>
+<div class="app-shell">
+  <?!= include('Nav', {config: config, appUrl: appUrl, currentPage: 'GrandSummary', classrooms: classrooms, subjects: subjects, classroomId: classroomId, subjectId: subjectId}); ?>
+  <div class="main">
+
+    <? if (!classroomId || !subjectId) { ?>
+    <div class="card">
+      <h2>ยังไม่มีข้อมูลให้สรุป</h2>
+      <div class="sub">กรุณาเลือก/ตั้งค่าห้องเรียนและรายวิชาที่แถบด้านบนก่อน</div>
+    </div>
+    <? } else { ?>
+
+    <div class="card">
+      <h2>สรุปรวมทั้งหมด — <?= classroom.name ?> · <?= subject.name ?></h2>
+      <div class="sub">
+        คะแนนเก็บดึงจากหน้า "บันทึกคะแนน" แล้วปรับสัดส่วนให้เหลือเต็ม <?= config.MAX_KEEP ?> คะแนนอัตโนมัติ ·
+        จิตพิสัยดึงจากหน้า "จิตพิสัย" (เต็ม <?= config.MAX_AFFECTIVE ?>) ·
+        กรอกคะแนนกลางภาค/ปลายภาคด้านล่างได้โดยตรง แล้วกด "บันทึกคะแนนสอบ"
+      </div>
+      <div class="table-scroll">
+        <table class="grid" style="max-width:420px;">
+          <tr><th>เก็บ</th><th>กลางภาค</th><th>ปลายภาค</th><th>จิตพิสัย</th><th>รวม</th></tr>
+          <tr>
+            <td><?= config.MAX_KEEP ?></td><td><?= config.MAX_MID ?></td><td><?= config.MAX_FINAL ?></td>
+            <td><?= config.MAX_AFFECTIVE ?></td><td><b>100</b></td>
+          </tr>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="margin-bottom:10px;">
+        <button class="btn success" id="save-exam-btn">💾 บันทึกคะแนนสอบ</button>
+        <button class="btn secondary" id="refresh-btn">🔄 โหลดข้อมูลล่าสุด</button>
+        <button class="btn secondary" id="print-btn">🖨 พิมพ์</button>
+      </div>
+      <div class="table-scroll">
+        <table class="grid" id="grand-table">
+          <thead>
+            <tr>
+              <th>เลขที่</th><th style="text-align:left;">ชื่อ-นามสกุล</th>
+              <th>% เข้าเรียน</th>
+              <th>เก็บ /<?= config.MAX_KEEP ?></th>
+              <th>จิตพิสัย /<?= config.MAX_AFFECTIVE ?></th>
+              <th>กลางภาค /<?= config.MAX_MID ?></th>
+              <th>ปลายภาค /<?= config.MAX_FINAL ?></th>
+              <th>รวม /100</th>
+            </tr>
+          </thead>
+          <tbody id="grand-body"><tr><td colspan="8" class="empty">กำลังโหลด...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+    <? } ?>
+
+  </div>
+</div>
+<?!= include('Script'); ?>
+<script>
+  var CLASSROOM_ID = <?!= JSON.stringify(classroomId || '') ?>;
+  var SUBJECT_ID = <?!= JSON.stringify(subjectId || '') ?>;
+  var MAX_MID = <?= config.MAX_MID ?>, MAX_FINAL = <?= config.MAX_FINAL ?>;
+  var rowsData = [];
+
+  function clamp(v, max) { v = Number(v) || 0; return Math.max(0, Math.min(max, v)); }
+
+  function recalcRow(no) {
+    var row = rowsData.find(function (r) { return r.no === no; });
+    if (!row) return;
+    var midInput = document.getElementById('mid-' + no);
+    var finInput = document.getElementById('fin-' + no);
+    var mid = clamp(midInput.value, MAX_MID);
+    var fin = clamp(finInput.value, MAX_FINAL);
+    var total = Math.round((row.keepScore + row.affectScore + mid + fin) * 100) / 100;
+    document.getElementById('total-' + no).textContent = total;
+  }
+
+  function renderTable() {
+    var body = document.getElementById('grand-body');
+    if (!rowsData.length) { body.innerHTML = '<tr><td colspan="8" class="empty">ยังไม่มีรายชื่อนักเรียน</td></tr>'; return; }
+    body.innerHTML = rowsData.map(function (s) {
+      return '<tr>' +
+        '<td>' + s.no + '</td>' +
+        '<td class="name-cell">' + escapeHtml(s.name) + '</td>' +
+        '<td>' + (s.attendPercent === null ? '–' : s.attendPercent + '%') + '</td>' +
+        '<td>' + s.keepScore + '</td>' +
+        '<td>' + s.affectScore + '</td>' +
+        '<td><input type="number" id="mid-' + s.no + '" value="' + s.mid + '" min="0" max="' + MAX_MID + '" style="width:70px;" oninput="recalcRow(' + s.no + ')"></td>' +
+        '<td><input type="number" id="fin-' + s.no + '" value="' + s.final + '" min="0" max="' + MAX_FINAL + '" style="width:70px;" oninput="recalcRow(' + s.no + ')"></td>' +
+        '<td id="total-' + s.no + '"><b>' + s.total + '</b></td>' +
+        '</tr>';
+    }).join('');
+  }
+
+  function loadData() {
+    return runServer('getGrandSummary', [CLASSROOM_ID, SUBJECT_ID]).then(function (data) {
+      rowsData = data.students;
+      renderTable();
+    });
+  }
+
+  if (CLASSROOM_ID && SUBJECT_ID) {
+    document.getElementById('refresh-btn').onclick = loadData;
+    document.getElementById('print-btn').onclick = function () { window.print(); };
+
+    document.getElementById('save-exam-btn').onclick = function () {
+      var entries = rowsData.map(function (s) {
+        return {
+          no: s.no, name: s.name,
+          mid: document.getElementById('mid-' + s.no).value,
+          final: document.getElementById('fin-' + s.no).value
+        };
+      });
+      runServer('saveExamScores', [CLASSROOM_ID, SUBJECT_ID, entries], { button: document.getElementById('save-exam-btn') }).then(function () {
+        showToast('บันทึกคะแนนสอบแล้ว', 'ok');
+        loadData();
+      });
+    };
+
+    loadData();
+  }
+</script>
+</body>
+</html>

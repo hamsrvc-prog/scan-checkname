@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <?!= include('Style'); ?>
+</head>
+<body>
+<div class="app-shell">
+  <?!= include('Nav', {config: config, appUrl: appUrl, currentPage: 'Attendance', classrooms: classrooms, subjects: subjects, classroomId: classroomId, subjectId: subjectId}); ?>
+  <div class="main">
+
+    <? if (!classroomId || !subjectId) { ?>
+    <div class="card">
+      <h2>ยังไม่พร้อมเช็คชื่อ</h2>
+      <div class="sub">กรุณาเลือก/ตั้งค่าห้องเรียนและรายวิชาที่แถบด้านบนก่อน</div>
+      <a class="btn" href="<?= appUrl ?>?page=Setup">⚙️ ไปตั้งค่าห้องเรียน</a>
+    </div>
+    <? } else { ?>
+
+    <div class="card">
+      <h2>เช็คชื่อประจำสัปดาห์ — <?= classroom.name ?> · <?= subject.name ?></h2>
+      <div class="sub">เลือกสัปดาห์ (วันที่เติมให้อัตโนมัติตามวันเริ่มเทอม แก้ไขเองได้) แล้วกดสถานะของนักเรียนแต่ละคน หากเช็คชื่อสัปดาห์นี้ไว้แล้ว ระบบจะดึงข้อมูลเดิมมาให้แก้ไขได้</div>
+      <div class="row">
+        <label>สัปดาห์ที่</label>
+        <select id="week-select"></select>
+        <label>วันที่</label>
+        <input type="date" id="date-input">
+        <button class="btn secondary" id="mark-all-present">✅ ทำเครื่องหมาย "มา" ทั้งหมด</button>
+      </div>
+      <div class="sub" id="no-weeks-hint" style="display:none;color:#e0483f;margin-top:8px;">
+        ห้องนี้ยังไม่ได้ตั้งวันเริ่มเทอม ไปตั้งค่าที่หน้า "ตั้งค่าห้องเรียน" ก่อนเพื่อให้ระบบคำนวณสัปดาห์ให้อัตโนมัติ
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="table-scroll">
+        <table class="grid" id="attend-table">
+          <thead>
+            <tr><th>เลขที่</th><th style="text-align:left;">ชื่อ-นามสกุล</th><th>สถานะ</th><th>หมายเหตุ</th></tr>
+          </thead>
+          <tbody id="attend-body"><tr><td colspan="4" class="empty">กำลังโหลด...</td></tr></tbody>
+        </table>
+      </div>
+      <div class="legend">
+        <span><span class="dot" style="background:#2fa65a;"></span>มา</span>
+        <span><span class="dot" style="background:#e0483f;"></span>ขาด</span>
+        <span><span class="dot" style="background:#dd9a1b;"></span>ลา</span>
+        <span><span class="dot" style="background:#c24e86;"></span>สาย</span>
+      </div>
+      <div class="row" style="margin-top:14px;">
+        <button class="btn success" id="save-btn">💾 บันทึกการเช็คชื่อ</button>
+        <span id="save-info" class="sub"></span>
+      </div>
+    </div>
+    <? } ?>
+
+  </div>
+</div>
+<?!= include('Script'); ?>
+<script>
+  var CLASSROOM_ID = <?!= JSON.stringify(classroomId || '') ?>;
+  var SUBJECT_ID = <?!= JSON.stringify(subjectId || '') ?>;
+  var roster = [];
+  var statuses = <?!= JSON.stringify(config.STATUSES) ?>;
+  var current = {};
+  var weekDates = {};
+
+  function loadWeeks() {
+    return runServer('getClassroomWeeks', [CLASSROOM_ID]).then(function (info) {
+      var sel = document.getElementById('week-select');
+      if (!info.weeks.length) {
+        document.getElementById('no-weeks-hint').style.display = 'block';
+        return;
+      }
+      weekDates = {};
+      sel.innerHTML = info.weeks.map(function (w) {
+        weekDates[w.week] = w.date;
+        return '<option value="' + w.week + '">สัปดาห์ที่ ' + w.week + ' (' + w.date + ')</option>';
+      }).join('');
+      sel.onchange = loadWeek;
+    });
+  }
+
+  function loadWeek() {
+    var week = document.getElementById('week-select').value;
+    document.getElementById('date-input').value = weekDates[week] || '';
+    runServer('getAttendanceForWeek', [CLASSROOM_ID, SUBJECT_ID, week]).then(function (map) {
+      current = {};
+      roster.forEach(function (s) {
+        var existing = map[s.no];
+        current[s.no] = existing ? { status: existing.status, note: existing.note } : { status: '', note: '' };
+        if (existing && existing.date) document.getElementById('date-input').value = existing.date;
+      });
+      renderTable();
+    });
+  }
+
+  function renderTable() {
+    var body = document.getElementById('attend-body');
+    if (!roster.length) {
+      body.innerHTML = '<tr><td colspan="4" class="empty">ยังไม่มีรายชื่อนักเรียน กรุณาไปเพิ่มที่หน้า "รายชื่อนักเรียน" ก่อน</td></tr>';
+      return;
+    }
+    body.innerHTML = roster.map(function (s) {
+      var st = current[s.no] || { status: '', note: '' };
+      var buttons = statuses.map(function (code) {
+        var sel = st.status === code ? ' sel-' + code : '';
+        return '<button class="status-btn' + sel + '" data-no="' + s.no + '" data-status="' + code + '" onclick="setStatus(' + s.no + ',\'' + code + '\')">' + code + '</button>';
+      }).join(' ');
+      return '<tr>' +
+        '<td>' + s.no + '</td>' +
+        '<td class="name-cell">' + escapeHtml(s.name) + (s.nick ? ' <span class="pill muted">' + escapeHtml(s.nick) + '</span>' : '') + '</td>' +
+        '<td>' + buttons + '</td>' +
+        '<td><input type="text" value="' + escapeHtml(st.note) + '" oninput="setNote(' + s.no + ', this.value)" style="width:120px;" placeholder="-"></td>' +
+        '</tr>';
+    }).join('');
+  }
+
+  function setStatus(no, status) {
+    if (!current[no]) current[no] = { status: '', note: '' };
+    current[no].status = status;
+    renderTable();
+  }
+  function setNote(no, note) {
+    if (!current[no]) current[no] = { status: '', note: '' };
+    current[no].note = note;
+  }
+
+  if (CLASSROOM_ID && SUBJECT_ID) {
+    document.getElementById('mark-all-present').onclick = function () {
+      roster.forEach(function (s) {
+        if (!current[s.no]) current[s.no] = { status: '', note: '' };
+        current[s.no].status = 'มา';
+      });
+      renderTable();
+    };
+
+    document.getElementById('save-btn').onclick = function () {
+      var week = document.getElementById('week-select').value;
+      var dateStr = document.getElementById('date-input').value;
+      if (!week) { showToast('ไม่มีสัปดาห์ให้บันทึก กรุณาตั้งวันเริ่มเทอมก่อน', 'err'); return; }
+      var missing = roster.filter(function (s) { return !current[s.no] || !current[s.no].status; });
+      if (missing.length) {
+        if (!confirm('ยังไม่ได้เลือกสถานะของ ' + missing.length + ' คน จะบันทึกเฉพาะคนที่เลือกสถานะแล้วใช่หรือไม่?')) return;
+      }
+      var records = roster
+        .filter(function (s) { return current[s.no] && current[s.no].status; })
+        .map(function (s) { return { no: s.no, name: s.name, status: current[s.no].status, note: current[s.no].note || '' }; });
+      runServer('saveAttendance', [CLASSROOM_ID, SUBJECT_ID, week, dateStr, records], { button: document.getElementById('save-btn') }).then(function (res) {
+        showToast('บันทึกการเช็คชื่อแล้ว (' + res.saved + ' คน)', 'ok');
+        document.getElementById('save-info').textContent = 'บันทึกล่าสุด: สัปดาห์ที่ ' + week + ' วันที่ ' + dateStr;
+      });
+    };
+
+    loadWeeks().then(function () {
+      runServer('getRoster', [CLASSROOM_ID]).then(function (data) {
+        roster = data;
+        loadWeek();
+      });
+    });
+  }
+</script>
+</body>
+</html>

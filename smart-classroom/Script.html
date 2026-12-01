@@ -1,0 +1,46 @@
+<script>
+  // ---------- ตัวช่วยที่ใช้ร่วมกันทุกหน้า ----------
+  function showToast(msg, type) {
+    var el = document.getElementById('toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'toast';
+      el.className = 'toast';
+      document.body.appendChild(el);
+    }
+    el.textContent = msg;
+    el.className = 'toast show' + (type ? ' ' + type : '');
+    clearTimeout(window.__toastTimer);
+    window.__toastTimer = setTimeout(function () { el.className = 'toast'; }, 2600);
+  }
+
+  // เรียก google.script.run แบบมี loading state บนปุ่ม และจัดการ error ให้อัตโนมัติ
+  function runServer(fnName, args, opts) {
+    opts = opts || {};
+    return new Promise(function (resolve, reject) {
+      var btn = opts.button;
+      var originalHtml = null;
+      if (btn) {
+        originalHtml = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner"></span> กำลังบันทึก...';
+      }
+      function restore() {
+        if (btn) { btn.disabled = false; btn.innerHTML = originalHtml; }
+      }
+      var caller = google.script.run
+        .withSuccessHandler(function (result) { restore(); resolve(result); })
+        .withFailureHandler(function (err) {
+          restore();
+          showToast('เกิดข้อผิดพลาด: ' + (err && err.message ? err.message : err), 'err');
+          reject(err);
+        });
+      caller[fnName].apply(caller, args || []);
+    });
+  }
+
+  function escapeHtml(s) {
+    return String(s === null || typeof s === 'undefined' ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+</script>

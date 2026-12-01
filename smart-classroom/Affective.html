@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <?!= include('Style'); ?>
+</head>
+<body>
+<div class="app-shell">
+  <?!= include('Nav', {config: config, appUrl: appUrl, currentPage: 'Affective', classrooms: classrooms, subjects: subjects, classroomId: classroomId, subjectId: subjectId}); ?>
+  <div class="main">
+
+    <? if (!classroomId || !subjectId) { ?>
+    <div class="card">
+      <h2>ยังไม่พร้อมให้คะแนนจิตพิสัย</h2>
+      <div class="sub">กรุณาเลือก/ตั้งค่าห้องเรียนและรายวิชาที่แถบด้านบนก่อน</div>
+    </div>
+    <? } else { ?>
+
+    <div class="card">
+      <h2>ให้คะแนนจิตพิสัย — <?= classroom.name ?> · <?= subject.name ?></h2>
+      <div class="sub">
+        ตั้งชื่อเหตุการณ์/พฤติกรรม แล้วกรอกคะแนนที่จะให้แต่ละคน (ใส่เลขบวกเพื่อให้คะแนน เช่น 2 หรือเลขลบเพื่อตัดคะแนน เช่น -1)
+        คะแนนจะถูกสะสมไปเรื่อย ๆ และถูกจำกัดช่วง 0-<?= config.MAX_AFFECTIVE ?> โดยอัตโนมัติในหน้าสรุป
+      </div>
+      <div class="row">
+        <label>รายการ/เหตุผล</label>
+        <input type="text" id="label-input" placeholder="เช่น ตั้งใจเรียน, ขาดการบ้าน" style="flex:1;min-width:220px;">
+        <button class="btn secondary" id="fill-plus1">+1 ให้ทุกคน</button>
+      </div>
+      <div class="table-scroll" style="margin-top:12px;">
+        <table class="grid" id="affect-table">
+          <thead><tr><th>เลขที่</th><th style="text-align:left;">ชื่อ-นามสกุล</th><th>คะแนน (+/-)</th><th>หมายเหตุ</th></tr></thead>
+          <tbody id="affect-body"><tr><td colspan="4" class="empty">กำลังโหลด...</td></tr></tbody>
+        </table>
+      </div>
+      <div class="row" style="margin-top:14px;">
+        <button class="btn success" id="save-btn">💾 บันทึกรายการนี้</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>คะแนนจิตพิสัยสะสม (เต็ม <?= config.MAX_AFFECTIVE ?>)</h2>
+      <div class="table-scroll">
+        <table class="grid" id="total-table">
+          <thead><tr><th>เลขที่</th><th style="text-align:left;">ชื่อ-นามสกุล</th><th>คะแนนสะสมดิบ</th><th>คะแนนจิตพิสัย /<?= config.MAX_AFFECTIVE ?></th></tr></thead>
+          <tbody id="total-body"><tr><td colspan="4" class="empty">กำลังโหลด...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>ประวัติล่าสุด</h2>
+      <div class="table-scroll">
+        <table class="grid" id="log-table">
+          <thead><tr><th>เมื่อ</th><th>รายการ</th><th style="text-align:left;">ชื่อ-นามสกุล</th><th>คะแนน</th><th>หมายเหตุ</th><th></th></tr></thead>
+          <tbody id="log-body"><tr><td colspan="6" class="empty">กำลังโหลด...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+    <? } ?>
+
+  </div>
+</div>
+<?!= include('Script'); ?>
+<script>
+  var CLASSROOM_ID = <?!= JSON.stringify(classroomId || '') ?>;
+  var SUBJECT_ID = <?!= JSON.stringify(subjectId || '') ?>;
+  var roster = [];
+  var entries = {};
+
+  function renderEntryTable() {
+    var body = document.getElementById('affect-body');
+    if (!roster.length) { body.innerHTML = '<tr><td colspan="4" class="empty">ยังไม่มีรายชื่อนักเรียน</td></tr>'; return; }
+    body.innerHTML = roster.map(function (s) {
+      var e = entries[s.no] || { points: '', note: '' };
+      return '<tr>' +
+        '<td>' + s.no + '</td>' +
+        '<td class="name-cell">' + escapeHtml(s.name) + '</td>' +
+        '<td><input type="number" style="width:80px;" value="' + escapeHtml(e.points) + '" oninput="setPoints(' + s.no + ', this.value)"></td>' +
+        '<td><input type="text" style="width:140px;" value="' + escapeHtml(e.note) + '" oninput="setNote(' + s.no + ', this.value)" placeholder="-"></td>' +
+        '</tr>';
+    }).join('');
+  }
+  function setPoints(no, val) { if (!entries[no]) entries[no] = { points: '', note: '' }; entries[no].points = val; }
+  function setNote(no, val) { if (!entries[no]) entries[no] = { points: '', note: '' }; entries[no].note = val; }
+
+  function loadTotals() {
+    runServer('getAffectiveSummary', [CLASSROOM_ID, SUBJECT_ID]).then(function (data) {
+      var body = document.getElementById('total-body');
+      if (!data.length) { body.innerHTML = '<tr><td colspan="4" class="empty">ยังไม่มีรายชื่อนักเรียน</td></tr>'; return; }
+      body.innerHTML = data.map(function (s) {
+        return '<tr><td>' + s.no + '</td><td class="name-cell">' + escapeHtml(s.name) + '</td><td>' + s.raw + '</td><td><b>' + s.score + '</b></td></tr>';
+      }).join('');
+    });
+  }
+
+  function loadLog() {
+    runServer('getAffectiveLog', [CLASSROOM_ID, SUBJECT_ID, 50]).then(function (rows) {
+      var body = document.getElementById('log-body');
+      if (!rows.length) { body.innerHTML = '<tr><td colspan="6" class="empty">ยังไม่มีประวัติ</td></tr>'; return; }
+      body.innerHTML = rows.map(function (r) {
+        return '<tr>' +
+          '<td>' + escapeHtml(r.when) + '</td>' +
+          '<td>' + escapeHtml(r.label) + '</td>' +
+          '<td class="name-cell">' + escapeHtml(r.name) + '</td>' +
+          '<td style="color:' + (r.points >= 0 ? '#2fa65a' : '#e0483f') + ';font-weight:700;">' + (r.points > 0 ? '+' : '') + r.points + '</td>' +
+          '<td>' + escapeHtml(r.note) + '</td>' +
+          '<td><button class="btn small danger" onclick="deleteLogRow(' + r.row + ')">ลบ</button></td>' +
+          '</tr>';
+      }).join('');
+    });
+  }
+
+  function deleteLogRow(row) {
+    if (!confirm('ลบรายการนี้ใช่หรือไม่?')) return;
+    runServer('deleteAffectiveRow', [CLASSROOM_ID, SUBJECT_ID, row]).then(function (res) {
+      if (res && res.ok === false) { showToast(res.message || 'ลบไม่สำเร็จ', 'err'); return; }
+      showToast('ลบแล้ว', 'ok');
+      loadTotals();
+      loadLog();
+    });
+  }
+
+  if (CLASSROOM_ID && SUBJECT_ID) {
+    document.getElementById('fill-plus1').onclick = function () {
+      roster.forEach(function (s) { if (!entries[s.no]) entries[s.no] = { points: '', note: '' }; entries[s.no].points = 1; });
+      renderEntryTable();
+    };
+
+    document.getElementById('save-btn').onclick = function () {
+      var label = document.getElementById('label-input').value.trim();
+      if (!label) { showToast('กรุณาตั้งชื่อรายการ/เหตุผล', 'err'); return; }
+      var list = roster.map(function (s) {
+        var e = entries[s.no] || {};
+        return { no: s.no, name: s.name, points: e.points === '' || typeof e.points === 'undefined' ? '' : e.points, note: e.note || '' };
+      }).filter(function (e) { return e.points !== '' && Number(e.points) !== 0; });
+      if (!list.length) { showToast('กรุณากรอกคะแนนอย่างน้อย 1 คน', 'err'); return; }
+      runServer('addAffectiveEntries', [CLASSROOM_ID, SUBJECT_ID, label, list], { button: document.getElementById('save-btn') }).then(function (res) {
+        showToast('บันทึกแล้ว (' + res.saved + ' คน)', 'ok');
+        document.getElementById('label-input').value = '';
+        entries = {};
+        renderEntryTable();
+        loadTotals();
+        loadLog();
+      });
+    };
+
+    runServer('getRoster', [CLASSROOM_ID]).then(function (data) {
+      roster = data;
+      renderEntryTable();
+      loadTotals();
+      loadLog();
+    });
+  }
+</script>
+</body>
+</html>

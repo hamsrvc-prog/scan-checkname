@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <?!= include('Style'); ?>
+</head>
+<body>
+<div class="app-shell">
+  <?!= include('Nav', {config: config, appUrl: appUrl, currentPage: 'Materials', classrooms: classrooms, subjects: subjects, classroomId: classroomId, subjectId: subjectId}); ?>
+  <div class="main">
+
+    <? if (!classroomId || !subjectId) { ?>
+    <div class="card">
+      <h2>ยังไม่พร้อมแสดงสื่อการสอน</h2>
+      <div class="sub">กรุณาเลือก/ตั้งค่าห้องเรียนและรายวิชาที่แถบด้านบนก่อน</div>
+    </div>
+    <? } else { ?>
+
+    <div class="card">
+      <h2>สื่อการสอนประจำวิชา — <?= classroom.name ?> · <?= subject.name ?></h2>
+      <div class="sub">
+        รวมสื่อการสอน/เกมของแต่ละบทในวิชานี้ไว้ที่เดียว เพิ่มสื่อใหม่เองได้ไม่จำกัด (เช่น ลิงก์ Canva, Google Slides, YouTube, หรือเกม/แบบทดสอบที่ทำแยกไว้)
+        — คะแนนจากเกมเป็นคะแนนกระตุ้นการเรียนเท่านั้น ไม่นับรวมในคะแนน 100 เต็มของวิชา
+      </div>
+      <div id="material-list"><div class="empty">กำลังโหลด...</div></div>
+    </div>
+
+    <div class="card">
+      <h2>➕ เพิ่มสื่อการสอนใหม่</h2>
+      <div class="row">
+        <label>บทที่</label>
+        <input type="number" id="m-chapter" min="1" value="1" style="width:70px;">
+        <input type="text" id="m-title" placeholder="ชื่อสื่อการสอน เช่น สไลด์บทที่ 3, คลิปวิดีโอ..." style="flex:1;min-width:200px;">
+        <input type="text" id="m-url" placeholder="วางลิงก์ (URL) ของสื่อการสอน" style="flex:1;min-width:220px;">
+        <button class="btn success" id="m-save">เพิ่มสื่อการสอน</button>
+      </div>
+    </div>
+    <? } ?>
+
+  </div>
+</div>
+<?!= include('Script'); ?>
+<script>
+  var CLASSROOM_ID = <?!= JSON.stringify(classroomId || '') ?>;
+  var SUBJECT_ID = <?!= JSON.stringify(subjectId || '') ?>;
+  var APP_URL = "<?= appUrl ?>";
+
+  function loadMaterials() {
+    runServer('getMaterials', [CLASSROOM_ID, SUBJECT_ID]).then(function (list) {
+      var box = document.getElementById('material-list');
+      if (!list.length) { box.innerHTML = '<div class="empty">ยังไม่มีสื่อการสอนในวิชานี้ — เพิ่มได้ที่ฟอร์มด้านล่าง</div>'; return; }
+      box.innerHTML = list.map(function (m) {
+        var openHref = m.type === 'game'
+          ? APP_URL + '?page=' + m.value + '&classroom=' + CLASSROOM_ID + '&subject=' + SUBJECT_ID + '&material=' + m.id
+          : m.value;
+        var openAttrs = m.type === 'game' ? '' : ' target="_blank" rel="noopener"';
+        var deleteBtn = m.type === 'link'
+          ? '<button class="btn small danger" onclick="removeMaterial(\'' + m.id + '\')">ลบ</button>'
+          : '';
+        return '<div class="material-card">' +
+          '<div class="chapter">' + m.chapter + '</div>' +
+          '<div style="flex:1;min-width:0;">' +
+            '<div class="mtitle">' + escapeHtml(m.title) + '</div>' +
+            '<div class="mtype">' + (m.type === 'game' ? '🎮 เกมในระบบ' : '🔗 ลิงก์ภายนอก') + '</div>' +
+          '</div>' +
+          '<a class="btn small" href="' + openHref + '"' + openAttrs + '>เปิด</a> ' +
+          deleteBtn +
+          '</div>';
+      }).join('');
+    });
+  }
+
+  function removeMaterial(id) {
+    if (!confirm('ลบสื่อการสอนนี้ใช่หรือไม่?')) return;
+    runServer('deleteMaterial', [CLASSROOM_ID, SUBJECT_ID, id]).then(function () {
+      showToast('ลบแล้ว', 'ok');
+      loadMaterials();
+    });
+  }
+
+  if (CLASSROOM_ID && SUBJECT_ID) {
+    document.getElementById('m-save').onclick = function () {
+      var material = {
+        chapter: document.getElementById('m-chapter').value,
+        title: document.getElementById('m-title').value.trim(),
+        url: document.getElementById('m-url').value.trim()
+      };
+      runServer('saveMaterial', [CLASSROOM_ID, SUBJECT_ID, material], { button: document.getElementById('m-save') }).then(function (res) {
+        if (!res.ok) { showToast(res.message || 'เพิ่มไม่สำเร็จ', 'err'); return; }
+        showToast('เพิ่มสื่อการสอนแล้ว', 'ok');
+        document.getElementById('m-title').value = '';
+        document.getElementById('m-url').value = '';
+        loadMaterials();
+      });
+    };
+
+    loadMaterials();
+  }
+</script>
+</body>
+</html>

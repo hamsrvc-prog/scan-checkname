@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <?!= include('Style'); ?>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --g-bg:#f6f4fc; --g-surface:#ffffff; --g-surface-2:#efecfb;
+      --g-text:#2c2740; --g-muted:#665f80; --g-border:#ddd7f2;
+      --g-primary:#453a73; --g-primary-ink:#ffffff;
+      --g-accent:#e8a33d; --g-accent-ink:#402a05;
+      --g-success:#2fa65a; --g-success-bg:#e7f7ec;
+      --g-danger:#e0483f; --g-danger-bg:#fdebea;
+      --g-font:'Prompt',sans-serif;
+    }
+    .g-wrap{max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:1.1rem;}
+    .g-screen{display:none;flex-direction:column;gap:1.1rem;}
+    .g-screen.active{display:flex;}
+    .g-eyebrow{font-family:var(--g-font);font-weight:600;letter-spacing:.06em;text-transform:uppercase;font-size:.7rem;color:var(--g-accent-ink);background:var(--g-accent);display:inline-flex;padding:.3rem .7rem;border-radius:99px;width:fit-content;}
+    .g-card{background:var(--g-surface);border:1px solid var(--g-border);border-radius:14px;padding:1.1rem 1.2rem;}
+    .g-btn{border:none;border-radius:10px;padding:.8rem 1.2rem;font-size:1rem;font-weight:700;font-family:var(--g-font);cursor:pointer;}
+    .g-btn:disabled{opacity:.5;cursor:default;}
+    .g-btn-primary{background:var(--g-primary);color:var(--g-primary-ink);}
+    .g-btn-ghost{background:var(--g-surface-2);color:var(--g-text);}
+    .g-btn-block{width:100%;}
+    .g-stagebar{display:flex;justify-content:space-between;align-items:center;background:var(--g-surface);border:1px solid var(--g-border);border-radius:12px;padding:.6rem 1rem;font-family:var(--g-font);font-weight:600;font-size:.88rem;}
+    .g-hero{background:linear-gradient(160deg,var(--g-primary),#2c2748 180%);color:#fff;border-radius:16px;padding:1.8rem 1.3rem;text-align:center;display:flex;flex-direction:column;gap:.6rem;align-items:center;}
+    .g-hero .emoji{font-size:2.6rem;}
+    .g-hero h1{font-size:1.4rem;margin:0;font-family:var(--g-font);}
+    .g-hero p{margin:0;opacity:.85;font-size:.9rem;}
+    .g-field label{font-size:.8rem;color:var(--g-muted);font-weight:700;display:block;margin-bottom:.3rem;}
+    .g-field input{width:100%;font-size:1rem;padding:.65rem .8rem;border-radius:8px;border:1px solid var(--g-border);}
+    #g-topicBullets{margin:.5rem 0 0;padding-left:1.1rem;display:flex;flex-direction:column;gap:.3rem;font-size:.9rem;color:var(--g-text);}
+    .g-diagram{background:var(--g-surface);border:1px solid var(--g-border);border-radius:14px;padding:1rem;}
+    .g-diagram svg{width:100%;height:auto;color:var(--g-primary);}
+    .g-diagram figcaption{font-size:.76rem;color:var(--g-muted);margin-top:.5rem;text-align:center;}
+    .g-note{font-size:.84rem;color:var(--g-muted);font-style:italic;margin:0;}
+    .g-match-grid{display:grid;grid-template-columns:1fr 1fr;gap:.55rem;}
+    .g-match-col{display:flex;flex-direction:column;gap:.5rem;min-width:0;}
+    .g-match-item{background:var(--g-surface);border:2px solid var(--g-border);border-radius:10px;padding:.6rem .65rem;font-size:.85rem;text-align:left;min-height:2.8rem;display:flex;align-items:center;}
+    .g-match-item.en{font-family:var(--g-font);font-weight:600;}
+    .g-match-item.selected{border-color:var(--g-primary);background:var(--g-surface-2);}
+    .g-match-item.correct{border-color:var(--g-success);background:var(--g-success-bg);color:var(--g-success);font-weight:700;}
+    .g-match-item.wrong{border-color:var(--g-danger);background:var(--g-danger-bg);}
+    .g-match-item:disabled{opacity:1;cursor:default;}
+    .g-board{display:grid;grid-template-columns:repeat(5,1fr);gap:.45rem;}
+    .g-tile{aspect-ratio:1;border-radius:10px;background:var(--g-surface-2);border:2px solid var(--g-border);display:flex;align-items:center;justify-content:center;font-family:var(--g-font);font-weight:700;color:var(--g-muted);font-size:1rem;}
+    .g-tile.done{background:var(--g-success-bg);border-color:var(--g-success);color:var(--g-success);}
+    .g-tile.current{background:var(--g-accent);border-color:var(--g-accent-ink);color:var(--g-accent-ink);}
+    .g-qcard{background:var(--g-surface);border:1px solid var(--g-border);border-radius:14px;padding:1rem;display:flex;flex-direction:column;gap:.7rem;}
+    .g-choices{display:flex;flex-direction:column;gap:.5rem;}
+    .g-choice{text-align:left;background:var(--g-surface-2);border:2px solid var(--g-border);border-radius:10px;padding:.65rem .85rem;font-size:.9rem;color:var(--g-text);cursor:pointer;}
+    .g-choice.correct{background:var(--g-success-bg);border-color:var(--g-success);color:var(--g-success);font-weight:700;}
+    .g-choice.wrong{background:var(--g-danger-bg);border-color:var(--g-danger);color:var(--g-danger);}
+    .g-choice:disabled{opacity:1;}
+    .g-stars{font-size:2rem;letter-spacing:.2rem;text-align:center;}
+    .g-stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;}
+    .g-stat{background:var(--g-surface);border:1px solid var(--g-border);border-radius:12px;padding:.8rem;text-align:center;}
+    .g-stat b{display:block;font-family:var(--g-font);font-size:1.3rem;color:var(--g-primary);}
+    .g-stat span{font-size:.76rem;color:var(--g-muted);}
+    .g-lb-row{display:flex;align-items:center;gap:.6rem;padding:.55rem .2rem;border-bottom:1px solid var(--g-border);}
+    .g-lb-row:last-child{border-bottom:none;}
+    .g-lb-badge{width:2rem;height:2rem;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.05rem;background:var(--g-surface-2);flex:none;font-family:var(--g-font);font-weight:700;}
+    .g-lb-rank{width:2rem;text-align:center;color:var(--g-muted);font-family:var(--g-font);font-weight:700;flex:none;}
+    .g-lb-name{flex:1;font-weight:600;min-width:0;overflow-wrap:anywhere;}
+    .g-lb-score{font-family:var(--g-font);font-weight:700;color:var(--g-primary);flex:none;}
+  </style>
+</head>
+<body>
+<div class="app-shell">
+  <?!= include('Nav', {config: config, appUrl: appUrl, currentPage: 'Materials', classrooms: classrooms, subjects: subjects, classroomId: classroomId, subjectId: subjectId}); ?>
+  <div class="main">
+    <? if (!classroomId || !subjectId) { ?>
+    <div class="card"><h2>ยังไม่พร้อมเล่นเกม</h2><div class="sub">กรุณาเลือกห้องเรียนและรายวิชาที่แถบด้านบนก่อน</div></div>
+    <? } else { ?>
+    <div class="g-wrap">
+
+      <div class="g-screen active" id="g-scr-cover">
+        <div class="g-hero">
+          <div class="emoji">📦</div>
+          <span class="g-eyebrow">วิชาการจัดซื้อ · บทเรียนที่ 2</span>
+          <h1>เกมล่าตำแหน่งจัดซื้อ</h1>
+          <p>บทบาทและการจัดองค์การของฝ่ายจัดซื้อ — เรียนรู้ทีละหัวข้อ แล้วลุยด่านจับคู่ศัพท์และกระดานคำถาม</p>
+        </div>
+        <div class="g-card g-field">
+          <label for="g-playerName">ชื่อผู้เล่น (ไม่บังคับ แต่ใส่ไว้จะได้ขึ้นกระดานอันดับ)</label>
+          <input id="g-playerName" type="text" placeholder="พิมพ์ชื่อเล่นของคุณ">
+        </div>
+        <button class="g-btn g-btn-primary g-btn-block" id="g-btnToObjective">เริ่มเกม</button>
+      </div>
+
+      <div class="g-screen" id="g-scr-objective">
+        <div class="g-card">
+          <span class="g-eyebrow">จุดประสงค์การเรียนรู้</span>
+          <h3 style="margin-top:.5rem;font-size:1rem;">อธิบายบทบาท การจัดองค์การ การบริหาร และการคัดเลือกบุคลากรของฝ่ายจัดซื้อได้อย่างถูกต้อง</h3>
+        </div>
+        <div class="g-card">
+          <span class="g-eyebrow" style="background:var(--g-surface-2);color:var(--g-text);">สมรรถนะประจำหน่วย</span>
+          <p style="margin:.5rem 0 0;">แสดงความรู้เกี่ยวกับบทบาทและการจัดองค์การของฝ่ายจัดซื้อ และประยุกต์ใช้ในการบริหารงานจัดซื้อได้</p>
+        </div>
+        <p class="g-note">📌 ต่อไปจะเรียนทีละหัวข้อ สั้นๆ พร้อมภาพประกอบและคำถามให้ลองตอบ ก่อนเข้าสู่เกม</p>
+        <button class="g-btn g-btn-primary g-btn-block" id="g-btnToTopics">เริ่มเรียนรู้ 3 หัวข้อ</button>
+      </div>
+
+      <div class="g-screen" id="g-scr-topic">
+        <div class="g-card">
+          <span class="g-eyebrow" id="g-topicEyebrow">หัวข้อที่ 1/3</span>
+          <h2 id="g-topicTitle" style="font-size:1.1rem;margin-top:.5rem;font-family:var(--g-font);"></h2>
+          <ul id="g-topicBullets"></ul>
+        </div>
+        <figure class="g-diagram" id="g-topicSvgWrap"></figure>
+        <div class="g-qcard">
+          <span class="g-eyebrow" style="background:var(--g-surface-2);color:var(--g-text);">ลองตอบดู</span>
+          <h3 id="g-topicQ" style="font-size:1rem;"></h3>
+          <div class="g-choices" id="g-topicChoices"></div>
+          <p id="g-topicExplain" class="g-note" hidden></p>
+        </div>
+        <button class="g-btn g-btn-primary g-btn-block" id="g-btnTopicNext" disabled>ตอบคำถามด้านบนก่อนไปต่อ</button>
+      </div>
+
+      <div class="g-screen" id="g-scr-match">
+        <div class="g-stagebar"><span>⏱ <span id="g-matchTimer">00:00</span></span><span id="g-matchProgress">จับคู่แล้ว 0 / 7</span></div>
+        <div class="g-card">
+          <span class="g-eyebrow">ด่านที่ 1</span>
+          <h2 style="font-size:1.1rem;margin-top:.4rem;font-family:var(--g-font);">จับคู่คำศัพท์ภาษาอังกฤษ–ไทย</h2>
+          <p style="color:var(--g-muted);margin:.3rem 0 0;font-size:.88rem;">แตะคำศัพท์ฝั่งซ้าย แล้วแตะความหมายฝั่งขวาที่ตรงกัน</p>
+        </div>
+        <div class="g-match-grid">
+          <div class="g-match-col" id="g-matchColEn"></div>
+          <div class="g-match-col" id="g-matchColTh"></div>
+        </div>
+      </div>
+
+      <div class="g-screen" id="g-scr-board">
+        <div class="g-stagebar"><span>⏱ <span id="g-boardTimer">00:00</span></span><span id="g-boardScoreLabel">คะแนน: 0</span></div>
+        <div class="g-card">
+          <span class="g-eyebrow">ด่านที่ 2</span>
+          <h2 style="font-size:1.1rem;margin-top:.4rem;font-family:var(--g-font);">กระดานเดินทางสู่เส้นชัย</h2>
+          <p style="color:var(--g-muted);margin:.3rem 0 0;font-size:.88rem;" id="g-boardProgress">ตอบคำถามให้ถูกเพื่อเดินหน้า — ข้อที่ 1/10</p>
+        </div>
+        <div class="g-board" id="g-board"></div>
+        <div class="g-qcard" id="g-qcard" hidden>
+          <span class="g-eyebrow">คำถาม</span>
+          <h3 id="g-qtext" style="font-size:1rem;"></h3>
+          <div class="g-choices" id="g-qchoices"></div>
+        </div>
+      </div>
+
+      <div class="g-screen" id="g-scr-result">
+        <div class="g-card" style="text-align:center;display:flex;flex-direction:column;gap:.5rem;align-items:center;">
+          <div style="font-size:2.4rem;">🏆</div>
+          <h1 id="g-resultTitle" style="font-size:1.2rem;font-family:var(--g-font);">เก่งมาก!</h1>
+          <div class="g-stars" id="g-resultStars">★★★</div>
+          <p style="color:var(--g-muted);margin:0;font-size:.88rem;">สรุปผลภารกิจฝ่ายจัดซื้อของคุณ</p>
+        </div>
+        <div class="g-stat-grid">
+          <div class="g-stat"><b id="g-statScore">0</b><span>คะแนนรวม</span></div>
+          <div class="g-stat"><b id="g-statTime">00:00</b><span>เวลาที่ใช้</span></div>
+          <div class="g-stat"><b id="g-statCorrect">0/10</b><span>ตอบถูกในกระดาน</span></div>
+          <div class="g-stat"><b id="g-statMistake">0</b><span>จับคู่ผิดกี่ครั้ง</span></div>
+        </div>
+        <button class="g-btn g-btn-primary g-btn-block" id="g-btnShowLeaderboard">ดูอันดับทั้งห้อง</button>
+        <button class="g-btn g-btn-ghost g-btn-block" id="g-btnReplay">เล่นใหม่อีกครั้ง</button>
+      </div>
+
+      <div class="g-screen" id="g-scr-leaderboard">
+        <div class="g-card">
+          <span class="g-eyebrow">กระดานอันดับ</span>
+          <h2 style="font-size:1.1rem;margin-top:.5rem;font-family:var(--g-font);">อันดับคะแนนห้องนี้</h2>
+          <p style="color:var(--g-muted);margin:.3rem 0 0;font-size:.88rem;">รวมผลการเล่นของทุกคนในห้องเดียวกัน เรียงจากคะแนนสูงสุด</p>
+        </div>
+        <div class="g-card">
+          <p class="g-note" id="g-lbStatus">กำลังโหลดอันดับ...</p>
+          <div id="g-lbList"></div>
+        </div>
+        <button class="g-btn g-btn-ghost g-btn-block" id="g-btnLbBack">← กลับไปดูคะแนนของฉัน</button>
+        <button class="g-btn g-btn-primary g-btn-block" id="g-btnLbReplay">เล่นใหม่อีกครั้ง</button>
+      </div>
+
+    </div>
+    <? } ?>
+  </div>
+</div>
+<?!= include('Script'); ?>
+<script>
+(function(){
+"use strict";
+var CLASSROOM_ID = <?!= JSON.stringify(classroomId || '') ?>;
+var SUBJECT_ID = <?!= JSON.stringify(subjectId || '') ?>;
+var MATERIAL_ID = <?!= JSON.stringify(materialId || 'direct') ?>;
+if (!CLASSROOM_ID || !SUBJECT_ID) return;
+
+var TOPICS = [
+  {
+    title:"1. บทบาทของการจัดซื้อ",
+    bullets:[
+      "งานหลักของธุรกิจที่ช่วยลดต้นทุนและสร้างกำไรให้กิจการ",
+      "วัตถุดิบ/วัสดุมักคิดเป็นต้นทุนราว 40-50% ของต้นทุนผลิตทั้งหมด",
+      "จัดหาของดี ราคาเหมาะสม ตรงเวลา ให้ทุกฝ่ายในองค์กร"
+    ],
+    svgCaption:"ฝ่ายจัดซื้อเป็นตัวกลางเชื่อมวัตถุดิบเข้าสู่สายการผลิตจนถึงมือลูกค้า",
+    svg:'<svg viewBox="0 0 520 150" role="img" aria-label="แผนภาพแสดงฝ่ายจัดซื้อเป็นตัวกลางระหว่างวัตถุดิบ สายการผลิต และลูกค้า">'+
+      '<defs><marker id="ar1a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>'+
+      '<line x1="115" y1="78" x2="146" y2="78" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar1a)"/>'+
+      '<line x1="250" y1="78" x2="281" y2="78" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar1a)"/>'+
+      '<line x1="385" y1="78" x2="416" y2="78" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar1a)"/>'+
+      '<rect x="15" y="50" width="100" height="56" rx="10" fill="none" stroke="currentColor" stroke-width="1.5"/>'+
+      '<text x="65" y="73" text-anchor="middle" font-size="12" fill="currentColor">วัตถุดิบ</text>'+
+      '<text x="65" y="90" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">Supplier</text>'+
+      '<rect x="150" y="50" width="100" height="56" rx="10" style="fill:var(--g-accent)" stroke="currentColor" stroke-width="2"/>'+
+      '<text x="200" y="73" text-anchor="middle" font-size="12" font-weight="700" style="fill:var(--g-accent-ink)">ฝ่ายจัดซื้อ</text>'+
+      '<text x="200" y="90" text-anchor="middle" font-size="10" style="fill:var(--g-accent-ink)" opacity=".85">Purchasing</text>'+
+      '<rect x="285" y="50" width="100" height="56" rx="10" fill="none" stroke="currentColor" stroke-width="1.5"/>'+
+      '<text x="335" y="73" text-anchor="middle" font-size="12" fill="currentColor">สายการผลิต</text>'+
+      '<text x="335" y="90" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">Production</text>'+
+      '<rect x="420" y="50" width="100" height="56" rx="10" fill="none" stroke="currentColor" stroke-width="1.5"/>'+
+      '<text x="470" y="73" text-anchor="middle" font-size="12" fill="currentColor">ลูกค้า</text>'+
+      '<text x="470" y="90" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">Customer</text>'+
+      '<text x="200" y="128" text-anchor="middle" font-size="11" fill="currentColor" opacity=".75">ควบคุมต้นทุนวัตถุดิบได้ ~40-50% ของต้นทุนผลิต</text>'+
+      '</svg>',
+    check:{q:"ข้อใดคือบทบาทสำคัญของฝ่ายจัดซื้อที่ส่งผลต่อกำไรของกิจการโดยตรง?",
+      choices:["จัดซื้อวัตถุดิบด้วยต้นทุนที่เหมาะสมและมีคุณภาพ","จัดกิจกรรมสันทนาการให้พนักงาน","ออกแบบโลโก้บริษัท","ตรวจสอบบัญชีประจำปี"], a:0,
+      explain:"การจัดซื้อที่ดีช่วยลดต้นทุนวัตถุดิบ ซึ่งคิดเป็นสัดส่วนสูงของต้นทุนการผลิต จึงส่งผลต่อกำไรโดยตรง"}
+  },
+  {
+    title:"2. การจัดองค์การฝ่ายจัดซื้อ",
+    bullets:[
+      "ออกแบบให้ทำงานเป็นทีม (Team Work) ประสานงานสอดคล้องกัน",
+      "มีผู้บริหาร 3 ระดับ: ต้น-กลาง-สูง อำนาจหน้าที่ต่างกัน",
+      "แบ่งงานตามความถนัด (Division of Work)"
+    ],
+    svgCaption:"โครงสร้างผู้บริหารฝ่ายจัดซื้อ 3 ระดับ จากกำกับดูแลปฏิบัติถึงวางนโยบาย",
+    svg:'<svg viewBox="0 0 340 210" role="img" aria-label="แผนภาพพีระมิดแสดงผู้บริหาร 3 ระดับของฝ่ายจัดซื้อ">'+
+      '<rect x="110" y="15" width="120" height="48" rx="10" style="fill:var(--g-accent)" stroke="currentColor" stroke-width="2"/>'+
+      '<text x="170" y="35" text-anchor="middle" font-size="11.5" font-weight="700" style="fill:var(--g-accent-ink)">ระดับสูง</text>'+
+      '<text x="170" y="50" text-anchor="middle" font-size="10" style="fill:var(--g-accent-ink)" opacity=".85">วางนโยบาย/แผนระยะยาว</text>'+
+      '<line x1="170" y1="63" x2="170" y2="80" stroke="currentColor" stroke-width="1.5"/>'+
+      '<rect x="70" y="80" width="200" height="48" rx="10" fill="none" stroke="currentColor" stroke-width="1.5"/>'+
+      '<text x="170" y="100" text-anchor="middle" font-size="11.5" fill="currentColor">ระดับกลาง</text>'+
+      '<text x="170" y="115" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">ช่วยกำหนดนโยบายย่อย</text>'+
+      '<line x1="170" y1="128" x2="170" y2="145" stroke="currentColor" stroke-width="1.5"/>'+
+      '<rect x="30" y="145" width="280" height="48" rx="10" fill="none" stroke="currentColor" stroke-width="1.5"/>'+
+      '<text x="170" y="165" text-anchor="middle" font-size="11.5" fill="currentColor">ระดับต้น</text>'+
+      '<text x="170" y="180" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">กำกับดูแลการปฏิบัติงาน</text>'+
+      '</svg>',
+    check:{q:"การจัดองค์การฝ่ายจัดซื้อแบบ Team Work เน้นเรื่องใดเป็นหลัก?",
+      choices:["แบ่งงานตามความถนัดและประสานงานกันอย่างสอดคล้อง","ให้พนักงานคนเดียวทำทุกหน้าที่","ไม่มีการแบ่งระดับผู้บริหาร","ยกเลิกสายการบังคับบัญชา"], a:0,
+      explain:"Team Work คือการประสานกิจกรรมที่สอดคล้องกัน พร้อมแบ่งงานกันทำตามความถนัดของแต่ละคน"}
+  },
+  {
+    title:"3. บุคลากรและการคัดเลือกฝ่ายจัดซื้อ",
+    bullets:[
+      "มีตำแหน่งตั้งแต่ Clerk, Buyer, Senior Buyer ถึง Purchasing Manager",
+      "แต่ละตำแหน่งมีหน้าที่ต่างกันตามลำดับความรับผิดชอบ",
+      "คัดเลือกได้ทั้งจากภายในองค์การ (รู้งานดี) และภายนอก (กระตือรือร้น)"
+    ],
+    svgCaption:"ตัวอย่างสายบังคับบัญชาในฝ่ายจัดซื้อ จากตำแหน่งปฏิบัติการถึงผู้บริหาร",
+    svg:'<svg viewBox="0 0 300 220" role="img" aria-label="แผนภาพสายบังคับบัญชาตัวอย่างในฝ่ายจัดซื้อ จาก Clerk ถึง Purchasing Manager">'+
+      '<defs><marker id="ar1c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>'+
+      '<rect x="75" y="8" width="150" height="38" rx="9" style="fill:var(--g-accent)" stroke="currentColor" stroke-width="2"/>'+
+      '<text x="150" y="32" text-anchor="middle" font-size="11.5" font-weight="700" style="fill:var(--g-accent-ink)">Purchasing Manager</text>'+
+      '<line x1="150" y1="46" x2="150" y2="60" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar1c)"/>'+
+      '<rect x="75" y="62" width="150" height="38" rx="9" fill="none" stroke="currentColor" stroke-width="1.5"/>'+
+      '<text x="150" y="86" text-anchor="middle" font-size="11.5" fill="currentColor">Senior Buyer</text>'+
+      '<line x1="150" y1="100" x2="150" y2="114" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar1c)"/>'+
+      '<rect x="75" y="116" width="150" height="38" rx="9" fill="none" stroke="currentColor" stroke-width="1.5"/>'+
+      '<text x="150" y="140" text-anchor="middle" font-size="11.5" fill="currentColor">Buyer</text>'+
+      '<line x1="150" y1="154" x2="150" y2="168" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar1c)"/>'+
+      '<rect x="75" y="170" width="150" height="38" rx="9" fill="none" stroke="currentColor" stroke-width="1.5"/>'+
+      '<text x="150" y="194" text-anchor="middle" font-size="11.5" fill="currentColor">Clerk</text>'+
+      '</svg>',
+    check:{q:"ตำแหน่งใดในฝ่ายจัดซื้อมีหน้าที่วิเคราะห์สินค้า เจรจาต่อรองราคา และลงนามใบสั่งซื้อ?",
+      choices:["Buyer (พนักงานจัดซื้อ)","House Keeper (แม่บ้าน)","Clerk (พนักงานธุรการ)","Purchasing Manager เท่านั้น"], a:0,
+      explain:"Buyer มีหน้าที่วิเคราะห์สินค้า คัดเลือกแหล่งขาย เจรจาต่อรองราคา และลงนามใบสั่งซื้อ"}
+  }
+];
+
+var PAIRS = [
+  {en:"Buyer", th:"พนักงานจัดซื้อ"},
+  {en:"Senior Buyer", th:"พนักงานจัดซื้ออาวุโส"},
+  {en:"Clerk", th:"พนักงานธุรการ"},
+  {en:"House Keeper", th:"แม่บ้าน"},
+  {en:"Purchasing Manager", th:"ผู้จัดการฝ่ายจัดซื้อ"},
+  {en:"Team Work", th:"การทำงานเป็นทีม"},
+  {en:"Division of Work", th:"การแบ่งงานตามความถนัด"}
+];
+
+var QUESTIONS = [
+  {q:"การจัดซื้อเป็นงานขั้นพื้นฐานของระบบใด?", choices:["ระบบบัญชี","ระบบการผลิต","ระบบขนส่ง","ระบบประชาสัมพันธ์"], a:1},
+  {q:"ทรัพยากร \"5M\" ในการบริหารจัดการ ไม่รวมข้อใด?", choices:["Machine","Money","Marketing","Management"], a:2},
+  {q:"วัตถุดิบและวัสดุอุปกรณ์ในธุรกิจผลิต มักคิดเป็นสัดส่วนเท่าใดของต้นทุนการผลิตทั้งหมด?", choices:["ร้อยละ 10-20","ร้อยละ 40-50","ร้อยละ 70-80","ร้อยละ 90-100"], a:1},
+  {q:"ผู้บริหารระดับใดมีหน้าที่ \"กำกับดูแลปฏิบัติ\" ในฝ่ายจัดซื้อ?", choices:["ระดับต้น","ระดับกลาง","ระดับสูง","ระดับกรรมการบริษัท"], a:0},
+  {q:"ผู้บริหารระดับสูงของฝ่ายจัดซื้อมีหน้าที่หลักด้านใด?", choices:["พิมพ์ใบสั่งซื้อ","วางนโยบายและแผนระยะยาว","จัดเก็บเอกสาร","อำนวยความสะดวกพนักงาน"], a:1},
+  {q:"ข้อใดคือ \"ข้อดี\" ของการกระจายอำนาจในการจัดซื้อ?", choices:["ตัดสินใจล่าช้า","มีความคล่องตัว สนองความต้องการลูกค้าได้รวดเร็ว","ต้นทุนสูงขึ้นเสมอ","ขาดการควบคุม"], a:1},
+  {q:"ข้อใดคือ \"ข้อเสีย\" ของการรวมอำนาจในการจัดซื้อ?", choices:["การตัดสินใจล่าช้า ไม่ทันต่อเวลา","พนักงานมีอิสระมากเกินไป","ต้นทุนเอกสารสูง","ไม่มีสายการบังคับบัญชา"], a:0},
+  {q:"ข้อใดถูกต้องเกี่ยวกับบทบาทของการจัดซื้อ?", choices:["เป็นเพียงงานสนับสนุน ไม่เกี่ยวข้องกับกำไร","การจัดซื้อที่มีประสิทธิภาพช่วยสร้างกำไรให้กิจการ","ไม่จำเป็นต้องมีบุคลากรเฉพาะทาง","เป็นหน้าที่ของฝ่ายขายเท่านั้น"], a:1},
+  {q:"การคัดเลือกบุคลากรฝ่ายจัดซื้อจาก \"ภายในองค์การ\" มีจุดแข็งคืออะไร?", choices:["มีความกระตือรือร้นมากกว่า","รู้ระบบงานและสภาพองค์การดีอยู่แล้ว","ไม่ต้องจ่ายเงินเดือน","ไม่มีข้อเสียเลย"], a:1},
+  {q:"การคัดเลือกบุคลากรฝ่ายจัดซื้อจาก \"ภายนอกองค์การ\" มีจุดอ่อนคืออะไร?", choices:["ปรับตัวเข้าสู่ระบบงานได้ทันที","ต้องเสียเวลาฝึกอบรมให้เรียนรู้วัฒนธรรมองค์การ","ไม่มีความกระตือรือร้น","ไม่สามารถทำงานต่อเนื่องได้"], a:1}
+];
+
+var $ = function(id){ return document.getElementById(id); };
+function shuffle(arr){ var a=arr.slice(); for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=a[i]; a[i]=a[j]; a[j]=t;} return a; }
+function fmtTime(ms){ var s=Math.floor(ms/1000); var m=Math.floor(s/60); s=s%60; return (m<10?"0":"")+m+":"+(s<10?"0":"")+s; }
+
+var state = { topicIndex:0, topicBonus:0,
+  matchMistakes:0, matchStart:0, matchTimerId:null,
+  boardIndex:0, boardScore:0, boardCorrect:0, boardStart:0, boardTimerId:null, overallStart:0 };
+
+function showScreen(id){
+  document.querySelectorAll(".g-screen").forEach(function(s){ s.classList.remove("active"); });
+  $(id).classList.add("active");
+  window.scrollTo(0,0);
+}
+
+$("g-btnToObjective").addEventListener("click", function(){ showScreen("g-scr-objective"); });
+$("g-btnToTopics").addEventListener("click", function(){ state.topicIndex = 0; renderTopic(); showScreen("g-scr-topic"); });
+
+function renderTopic(){
+  var t = TOPICS[state.topicIndex];
+  $("g-topicEyebrow").textContent = "หัวข้อที่ " + (state.topicIndex+1) + "/" + TOPICS.length;
+  $("g-topicTitle").textContent = t.title;
+  var bl = $("g-topicBullets"); bl.innerHTML = "";
+  t.bullets.forEach(function(b){ var li=document.createElement("li"); li.textContent=b; bl.appendChild(li); });
+  $("g-topicSvgWrap").innerHTML = t.svg + '<figcaption>'+t.svgCaption+'</figcaption>';
+  $("g-topicQ").textContent = t.check.q;
+  var box = $("g-topicChoices"); box.innerHTML = "";
+  $("g-topicExplain").hidden = true;
+  var btnNext = $("g-btnTopicNext");
+  btnNext.disabled = true;
+  btnNext.textContent = "ตอบคำถามด้านบนก่อนไปต่อ";
+  var order = shuffle(t.check.choices.map(function(c,i){ return {text:c, idx:i}; }));
+  order.forEach(function(opt){
+    var b = document.createElement("button");
+    b.className = "g-choice"; b.type = "button"; b.textContent = opt.text;
+    b.addEventListener("click", function(){
+      var buttons = box.querySelectorAll(".g-choice");
+      buttons.forEach(function(bb){ bb.disabled = true; });
+      var isCorrect = opt.idx === t.check.a;
+      b.classList.add(isCorrect ? "correct" : "wrong");
+      if(!isCorrect){ buttons.forEach(function(bb){ if(bb.textContent === t.check.choices[t.check.a]) bb.classList.add("correct"); }); }
+      else { state.topicBonus += 5; }
+      $("g-topicExplain").hidden = false;
+      $("g-topicExplain").textContent = "💡 " + t.check.explain;
+      btnNext.disabled = false;
+      btnNext.textContent = (state.topicIndex < TOPICS.length-1) ? "ไปหัวข้อถัดไป" : "เริ่มด่านที่ 1: จับคู่ศัพท์";
+    });
+    box.appendChild(b);
+  });
+}
+
+$("g-btnTopicNext").addEventListener("click", function(){
+  if(state.topicIndex < TOPICS.length - 1){
+    state.topicIndex++;
+    renderTopic();
+    showScreen("g-scr-topic");
+  } else {
+    state.overallStart = Date.now();
+    startMatch();
+    showScreen("g-scr-match");
+  }
+});
+
+var matchSelected = { en:null, th:null };
+var matchedCount = 0;
+
+function startMatch(){
+  matchedCount = 0; matchSelected = {en:null, th:null}; state.matchMistakes = 0;
+  $("g-matchProgress").textContent = "จับคู่แล้ว 0 / " + PAIRS.length;
+  var enCol = $("g-matchColEn"); var thCol = $("g-matchColTh");
+  enCol.innerHTML = ""; thCol.innerHTML = "";
+  var enShuffled = shuffle(PAIRS.map(function(p,i){ return {text:p.en, idx:i}; }));
+  var thShuffled = shuffle(PAIRS.map(function(p,i){ return {text:p.th, idx:i}; }));
+  enShuffled.forEach(function(item){
+    var b = document.createElement("button");
+    b.className = "g-match-item en"; b.type="button"; b.textContent = item.text; b.dataset.idx = item.idx; b.dataset.side="en";
+    b.addEventListener("click", onMatchClick);
+    enCol.appendChild(b);
+  });
+  thShuffled.forEach(function(item){
+    var b = document.createElement("button");
+    b.className = "g-match-item th"; b.type="button"; b.textContent = item.text; b.dataset.idx = item.idx; b.dataset.side="th";
+    b.addEventListener("click", onMatchClick);
+    thCol.appendChild(b);
+  });
+  state.matchStart = Date.now();
+  clearInterval(state.matchTimerId);
+  state.matchTimerId = setInterval(function(){ $("g-matchTimer").textContent = fmtTime(Date.now()-state.matchStart); }, 500);
+}
+
+function onMatchClick(e){
+  var btn = e.currentTarget;
+  if(btn.disabled) return;
+  var side = btn.dataset.side;
+  if(matchSelected[side]){ matchSelected[side].classList.remove("selected"); }
+  matchSelected[side] = btn;
+  btn.classList.add("selected");
+  if(matchSelected.en && matchSelected.th){
+    var enBtn = matchSelected.en, thBtn = matchSelected.th;
+    if(enBtn.dataset.idx === thBtn.dataset.idx){
+      enBtn.classList.remove("selected"); thBtn.classList.remove("selected");
+      enBtn.classList.add("correct"); thBtn.classList.add("correct");
+      enBtn.disabled = true; thBtn.disabled = true;
+      matchedCount++;
+      $("g-matchProgress").textContent = "จับคู่แล้ว " + matchedCount + " / " + PAIRS.length;
+      matchSelected = {en:null, th:null};
+      if(matchedCount === PAIRS.length){
+        clearInterval(state.matchTimerId);
+        setTimeout(function(){ startBoard(); showScreen("g-scr-board"); }, 500);
+      }
+    } else {
+      enBtn.classList.add("wrong"); thBtn.classList.add("wrong");
+      state.matchMistakes++;
+      setTimeout(function(){
+        enBtn.classList.remove("selected","wrong"); thBtn.classList.remove("selected","wrong");
+      }, 500);
+      matchSelected = {en:null, th:null};
+    }
+  }
+}
+
+function layoutTile(i, cols){
+  var row = Math.floor(i/cols);
+  var colInRow = i % cols;
+  var col = (row % 2 === 0) ? colInRow : (cols - 1 - colInRow);
+  return { row: row+1, col: col+1 };
+}
+
+function renderBoard(){
+  var cols = 5;
+  var board = $("g-board");
+  board.innerHTML = "";
+  QUESTIONS.forEach(function(_, i){
+    var pos = layoutTile(i, cols);
+    var tile = document.createElement("div");
+    tile.className = "g-tile";
+    tile.id = "g-tile-" + i;
+    tile.style.gridRow = pos.row; tile.style.gridColumn = pos.col;
+    tile.textContent = (i+1);
+    board.appendChild(tile);
+  });
+}
+
+function updateBoardTiles(){
+  QUESTIONS.forEach(function(_, i){
+    var tile = $("g-tile-"+i);
+    tile.classList.remove("done","current");
+    if(i < state.boardIndex){ tile.classList.add("done"); tile.textContent = "✓"; }
+    else if(i === state.boardIndex){ tile.classList.add("current"); tile.textContent = "🚚"; }
+    else { tile.textContent = (i+1); }
+  });
+}
+
+function startBoard(){
+  state.boardIndex = 0; state.boardScore = 0; state.boardCorrect = 0;
+  $("g-boardScoreLabel").textContent = "คะแนน: 0";
+  renderBoard();
+  updateBoardTiles();
+  state.boardStart = Date.now();
+  clearInterval(state.boardTimerId);
+  state.boardTimerId = setInterval(function(){ $("g-boardTimer").textContent = fmtTime(Date.now()-state.boardStart); }, 500);
+  showQuestion();
+}
+
+function showQuestion(){
+  var q = QUESTIONS[state.boardIndex];
+  $("g-boardProgress").textContent = "ตอบคำถามให้ถูกเพื่อเดินหน้า — ข้อที่ " + (state.boardIndex+1) + "/" + QUESTIONS.length;
+  $("g-qtext").textContent = q.q;
+  var box = $("g-qchoices"); box.innerHTML = "";
+  var order = shuffle(q.choices.map(function(c,i){ return {text:c, idx:i}; }));
+  order.forEach(function(opt){
+    var b = document.createElement("button");
+    b.className = "g-choice"; b.type = "button"; b.textContent = opt.text;
+    b.addEventListener("click", function(){ onAnswer(opt.idx === q.a, b, box); });
+    box.appendChild(b);
+  });
+  $("g-qcard").hidden = false;
+}
+
+function onAnswer(isCorrect, btn, box){
+  var buttons = box.querySelectorAll(".g-choice");
+  buttons.forEach(function(b){ b.disabled = true; });
+  var q = QUESTIONS[state.boardIndex];
+  btn.classList.add(isCorrect ? "correct" : "wrong");
+  if(!isCorrect){
+    buttons.forEach(function(b){ if(b.textContent === q.choices[q.a]) b.classList.add("correct"); });
+  }
+  if(isCorrect){ state.boardScore += 10; state.boardCorrect++; }
+  $("g-boardScoreLabel").textContent = "คะแนน: " + state.boardScore;
+  setTimeout(function(){
+    state.boardIndex++;
+    updateBoardTiles();
+    if(state.boardIndex >= QUESTIONS.length){
+      clearInterval(state.boardTimerId);
+      $("g-qcard").hidden = true;
+      setTimeout(function(){ finishGame(); showScreen("g-scr-result"); }, 400);
+    } else {
+      showQuestion();
+    }
+  }, 900);
+}
+
+function finishGame(){
+  var name = $("g-playerName").value.trim();
+  $("g-resultTitle").textContent = name ? ("เก่งมาก " + name + "!") : "เก่งมาก!";
+  var matchBonus = Math.max(0, 30 - state.matchMistakes*5);
+  var totalScore = state.boardScore + matchBonus + state.topicBonus;
+  var maxScore = QUESTIONS.length*10 + 30 + TOPICS.length*5;
+  var timeMs = Date.now() - state.overallStart;
+  $("g-statScore").textContent = totalScore;
+  $("g-statTime").textContent = fmtTime(timeMs);
+  $("g-statCorrect").textContent = state.boardCorrect + "/" + QUESTIONS.length;
+  $("g-statMistake").textContent = state.matchMistakes;
+  var pct = totalScore / maxScore;
+  var stars = pct >= 0.85 ? 3 : (pct >= 0.55 ? 2 : 1);
+  $("g-resultStars").textContent = "★★★".slice(0, stars) + "☆☆☆".slice(0, 3-stars);
+
+  google.script.run.recordGameScore(CLASSROOM_ID, SUBJECT_ID, MATERIAL_ID, name, totalScore, timeMs, state.boardCorrect);
+}
+
+function loadLeaderboard(){
+  var statusEl = $("g-lbStatus"); var listEl = $("g-lbList");
+  listEl.innerHTML = "";
+  statusEl.hidden = false;
+  statusEl.textContent = "กำลังโหลดอันดับ...";
+  google.script.run.withSuccessHandler(function(list){
+    if(!list.length){ statusEl.textContent = "ยังไม่มีใครเล่นจบเกมนี้ในห้องนี้ เป็นคนแรกเลย!"; return; }
+    statusEl.hidden = true;
+    list.forEach(function(d, i){
+      var rank = i+1;
+      var row = document.createElement("div"); row.className = "g-lb-row";
+      var badge = document.createElement("div");
+      if(rank === 1){ badge.className = "g-lb-badge"; badge.textContent = "🥇"; }
+      else if(rank === 2){ badge.className = "g-lb-badge"; badge.textContent = "🥈"; }
+      else if(rank === 3){ badge.className = "g-lb-badge"; badge.textContent = "🥉"; }
+      else if(rank <= 5){ badge.className = "g-lb-badge"; badge.textContent = String(rank); }
+      else { badge.className = "g-lb-rank"; badge.textContent = String(rank); }
+      var name = document.createElement("div"); name.className = "g-lb-name"; name.textContent = d.name || "ผู้เล่นไม่ระบุชื่อ";
+      var score = document.createElement("div"); score.className = "g-lb-score"; score.textContent = d.score;
+      row.appendChild(badge); row.appendChild(name); row.appendChild(score);
+      listEl.appendChild(row);
+    });
+  }).withFailureHandler(function(){
+    statusEl.hidden = false;
+    statusEl.textContent = "ไม่สามารถโหลดอันดับได้ในขณะนี้ ลองใหม่อีกครั้ง";
+  }).getGameLeaderboard(CLASSROOM_ID, SUBJECT_ID, MATERIAL_ID);
+}
+
+$("g-btnShowLeaderboard").addEventListener("click", function(){ loadLeaderboard(); showScreen("g-scr-leaderboard"); });
+$("g-btnLbBack").addEventListener("click", function(){ showScreen("g-scr-result"); });
+
+function resetGame(){
+  state.topicIndex = 0; state.topicBonus = 0; state.matchMistakes = 0; state.boardIndex = 0; state.boardScore = 0; state.boardCorrect = 0;
+  showScreen("g-scr-cover");
+}
+$("g-btnReplay").addEventListener("click", resetGame);
+$("g-btnLbReplay").addEventListener("click", resetGame);
+
+})();
+</script>
+</body>
+</html>

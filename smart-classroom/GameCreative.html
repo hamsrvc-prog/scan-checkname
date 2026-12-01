@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <?!= include('Style'); ?>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --g-bg:#f6f4fc; --g-surface:#ffffff; --g-surface-2:#efecfb;
+      --g-text:#2c2740; --g-muted:#665f80; --g-border:#ddd7f2;
+      --g-primary:#453a73; --g-primary-ink:#ffffff;
+      --g-accent:#f4b740; --g-accent-ink:#402c03;
+      --g-success:#2fa65a; --g-success-bg:#e7f7ec;
+      --g-danger:#e0483f; --g-danger-bg:#fdebea;
+      --g-font:'Prompt',sans-serif;
+    }
+    .g-wrap{max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:1.1rem;}
+    .g-screen{display:none;flex-direction:column;gap:1.1rem;}
+    .g-screen.active{display:flex;}
+    .g-eyebrow{font-family:var(--g-font);font-weight:600;letter-spacing:.06em;text-transform:uppercase;font-size:.7rem;color:var(--g-accent-ink);background:var(--g-accent);display:inline-flex;padding:.3rem .7rem;border-radius:99px;width:fit-content;}
+    .g-card{background:var(--g-surface);border:1px solid var(--g-border);border-radius:14px;padding:1.1rem 1.2rem;}
+    .g-btn{border:none;border-radius:10px;padding:.8rem 1.2rem;font-size:1rem;font-weight:700;font-family:var(--g-font);cursor:pointer;}
+    .g-btn:disabled{opacity:.5;cursor:default;}
+    .g-btn-primary{background:var(--g-primary);color:var(--g-primary-ink);}
+    .g-btn-ghost{background:var(--g-surface-2);color:var(--g-text);}
+    .g-btn-block{width:100%;}
+    .g-stagebar{display:flex;justify-content:space-between;align-items:center;background:var(--g-surface);border:1px solid var(--g-border);border-radius:12px;padding:.6rem 1rem;font-family:var(--g-font);font-weight:600;font-size:.88rem;}
+    .g-hero{background:linear-gradient(160deg,var(--g-primary),#2c2748 180%);color:#fff;border-radius:16px;padding:1.8rem 1.3rem;text-align:center;display:flex;flex-direction:column;gap:.6rem;align-items:center;}
+    .g-hero .emoji{font-size:2.6rem;}
+    .g-hero h1{font-size:1.4rem;margin:0;font-family:var(--g-font);}
+    .g-hero p{margin:0;opacity:.85;font-size:.9rem;}
+    .g-field label{font-size:.8rem;color:var(--g-muted);font-weight:700;display:block;margin-bottom:.3rem;}
+    .g-field input{width:100%;font-size:1rem;padding:.65rem .8rem;border-radius:8px;border:1px solid var(--g-border);}
+    #g-topicBullets{margin:.5rem 0 0;padding-left:1.1rem;display:flex;flex-direction:column;gap:.3rem;font-size:.9rem;color:var(--g-text);}
+    .g-diagram{background:var(--g-surface);border:1px solid var(--g-border);border-radius:14px;padding:1rem;}
+    .g-diagram svg{width:100%;height:auto;color:var(--g-primary);}
+    .g-diagram figcaption{font-size:.76rem;color:var(--g-muted);margin-top:.5rem;text-align:center;}
+    .g-note{font-size:.84rem;color:var(--g-muted);font-style:italic;margin:0;}
+    .g-match-grid{display:grid;grid-template-columns:1fr 1fr;gap:.55rem;}
+    .g-match-col{display:flex;flex-direction:column;gap:.5rem;min-width:0;}
+    .g-match-item{background:var(--g-surface);border:2px solid var(--g-border);border-radius:10px;padding:.6rem .65rem;font-size:.85rem;text-align:left;min-height:2.8rem;display:flex;align-items:center;}
+    .g-match-item.en{font-family:var(--g-font);font-weight:600;}
+    .g-match-item.selected{border-color:var(--g-primary);background:var(--g-surface-2);}
+    .g-match-item.correct{border-color:var(--g-success);background:var(--g-success-bg);color:var(--g-success);font-weight:700;}
+    .g-match-item.wrong{border-color:var(--g-danger);background:var(--g-danger-bg);}
+    .g-match-item:disabled{opacity:1;cursor:default;}
+    .g-board{display:grid;grid-template-columns:repeat(5,1fr);gap:.45rem;}
+    .g-tile{aspect-ratio:1;border-radius:10px;background:var(--g-surface-2);border:2px solid var(--g-border);display:flex;align-items:center;justify-content:center;font-family:var(--g-font);font-weight:700;color:var(--g-muted);font-size:1rem;}
+    .g-tile.done{background:var(--g-success-bg);border-color:var(--g-success);color:var(--g-success);}
+    .g-tile.current{background:var(--g-accent);border-color:var(--g-accent-ink);color:var(--g-accent-ink);}
+    .g-qcard{background:var(--g-surface);border:1px solid var(--g-border);border-radius:14px;padding:1rem;display:flex;flex-direction:column;gap:.7rem;}
+    .g-choices{display:flex;flex-direction:column;gap:.5rem;}
+    .g-choice{text-align:left;background:var(--g-surface-2);border:2px solid var(--g-border);border-radius:10px;padding:.65rem .85rem;font-size:.9rem;color:var(--g-text);cursor:pointer;}
+    .g-choice.correct{background:var(--g-success-bg);border-color:var(--g-success);color:var(--g-success);font-weight:700;}
+    .g-choice.wrong{background:var(--g-danger-bg);border-color:var(--g-danger);color:var(--g-danger);}
+    .g-choice:disabled{opacity:1;}
+    .g-stars{font-size:2rem;letter-spacing:.2rem;text-align:center;}
+    .g-stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;}
+    .g-stat{background:var(--g-surface);border:1px solid var(--g-border);border-radius:12px;padding:.8rem;text-align:center;}
+    .g-stat b{display:block;font-family:var(--g-font);font-size:1.3rem;color:var(--g-primary);}
+    .g-stat span{font-size:.76rem;color:var(--g-muted);}
+    .g-lb-row{display:flex;align-items:center;gap:.6rem;padding:.55rem .2rem;border-bottom:1px solid var(--g-border);}
+    .g-lb-row:last-child{border-bottom:none;}
+    .g-lb-badge{width:2rem;height:2rem;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.05rem;background:var(--g-surface-2);flex:none;font-family:var(--g-font);font-weight:700;}
+    .g-lb-rank{width:2rem;text-align:center;color:var(--g-muted);font-family:var(--g-font);font-weight:700;flex:none;}
+    .g-lb-name{flex:1;font-weight:600;min-width:0;overflow-wrap:anywhere;}
+    .g-lb-score{font-family:var(--g-font);font-weight:700;color:var(--g-primary);flex:none;}
+  </style>
+</head>
+<body>
+<div class="app-shell">
+  <?!= include('Nav', {config: config, appUrl: appUrl, currentPage: 'Materials', classrooms: classrooms, subjects: subjects, classroomId: classroomId, subjectId: subjectId}); ?>
+  <div class="main">
+    <? if (!classroomId || !subjectId) { ?>
+    <div class="card"><h2>ยังไม่พร้อมเล่นเกม</h2><div class="sub">กรุณาเลือกห้องเรียนและรายวิชาที่แถบด้านบนก่อน</div></div>
+    <? } else { ?>
+    <div class="g-wrap">
+
+      <div class="g-screen active" id="g-scr-cover">
+        <div class="g-hero">
+          <div class="emoji">💡</div>
+          <span class="g-eyebrow">วิชาการคิดเชิงสร้างสรรค์ทางการตลาด · บทเรียนที่ 2</span>
+          <h1>เกมนักคิดสร้างสรรค์พิชิตตลาด</h1>
+          <p>ความคิดสร้างสรรค์กับสถานการณ์ปัจจุบัน — เรียนรู้ทีละหัวข้อ แล้วลุยด่านจับคู่ศัพท์และกระดานคำถาม</p>
+        </div>
+        <div class="g-card g-field">
+          <label for="g-playerName">ชื่อผู้เล่น (ไม่บังคับ แต่ใส่ไว้จะได้ขึ้นกระดานอันดับ)</label>
+          <input id="g-playerName" type="text" placeholder="พิมพ์ชื่อเล่นของคุณ">
+        </div>
+        <button class="g-btn g-btn-primary g-btn-block" id="g-btnToObjective">เริ่มเกม</button>
+      </div>
+
+      <div class="g-screen" id="g-scr-objective">
+        <div class="g-card">
+          <span class="g-eyebrow">จุดประสงค์การเรียนรู้</span>
+          <h3 style="margin-top:.5rem;font-size:1rem;">วางแผนการพัฒนาสินค้าและบริการเชิงคิดสร้างสรรค์ตามแนวทางเศรษฐกิจและอุตสาหกรรมสร้างสรรค์ตามสถานการณ์ทางสังคมและเศรษฐกิจ</h3>
+        </div>
+        <div class="g-card">
+          <span class="g-eyebrow" style="background:var(--g-surface-2);color:var(--g-text);">สมรรถนะประจำหน่วย</span>
+          <p style="margin:.5rem 0 0;">แสดงความรู้เกี่ยวกับความคิดสร้างสรรค์ เศรษฐกิจสร้างสรรค์ และอุตสาหกรรมสร้างสรรค์ เพื่อประยุกต์ใช้ในการพัฒนาสินค้าและบริการทางการตลาด</p>
+        </div>
+        <p class="g-note">📌 ต่อไปจะเรียนทีละหัวข้อ สั้นๆ พร้อมภาพประกอบและคำถามให้ลองตอบ ก่อนเข้าสู่เกม</p>
+        <button class="g-btn g-btn-primary g-btn-block" id="g-btnToTopics">เริ่มเรียนรู้ 3 หัวข้อ</button>
+      </div>
+
+      <div class="g-screen" id="g-scr-topic">
+        <div class="g-card">
+          <span class="g-eyebrow" id="g-topicEyebrow">หัวข้อที่ 1/3</span>
+          <h2 id="g-topicTitle" style="font-size:1.1rem;margin-top:.5rem;font-family:var(--g-font);"></h2>
+          <ul id="g-topicBullets"></ul>
+        </div>
+        <figure class="g-diagram" id="g-topicSvgWrap"></figure>
+        <div class="g-qcard">
+          <span class="g-eyebrow" style="background:var(--g-surface-2);color:var(--g-text);">ลองตอบดู</span>
+          <h3 id="g-topicQ" style="font-size:1rem;"></h3>
+          <div class="g-choices" id="g-topicChoices"></div>
+          <p id="g-topicExplain" class="g-note" hidden></p>
+        </div>
+        <button class="g-btn g-btn-primary g-btn-block" id="g-btnTopicNext" disabled>ตอบคำถามด้านบนก่อนไปต่อ</button>
+      </div>
+
+      <div class="g-screen" id="g-scr-match">
+        <div class="g-stagebar"><span>⏱ <span id="g-matchTimer">00:00</span></span><span id="g-matchProgress">จับคู่แล้ว 0 / 7</span></div>
+        <div class="g-card">
+          <span class="g-eyebrow">ด่านที่ 1</span>
+          <h2 style="font-size:1.1rem;margin-top:.4rem;font-family:var(--g-font);">จับคู่คำศัพท์ภาษาอังกฤษ–ไทย</h2>
+          <p style="color:var(--g-muted);margin:.3rem 0 0;font-size:.88rem;">แตะคำศัพท์ฝั่งซ้าย แล้วแตะความหมายฝั่งขวาที่ตรงกัน</p>
+        </div>
+        <div class="g-match-grid">
+          <div class="g-match-col" id="g-matchColEn"></div>
+          <div class="g-match-col" id="g-matchColTh"></div>
+        </div>
+      </div>
+
+      <div class="g-screen" id="g-scr-board">
+        <div class="g-stagebar"><span>⏱ <span id="g-boardTimer">00:00</span></span><span id="g-boardScoreLabel">คะแนน: 0</span></div>
+        <div class="g-card">
+          <span class="g-eyebrow">ด่านที่ 2</span>
+          <h2 style="font-size:1.1rem;margin-top:.4rem;font-family:var(--g-font);">กระดานเดินทางสู่เส้นชัย</h2>
+          <p style="color:var(--g-muted);margin:.3rem 0 0;font-size:.88rem;" id="g-boardProgress">ตอบคำถามให้ถูกเพื่อเดินหน้า — ข้อที่ 1/10</p>
+        </div>
+        <div class="g-board" id="g-board"></div>
+        <div class="g-qcard" id="g-qcard" hidden>
+          <span class="g-eyebrow">คำถาม</span>
+          <h3 id="g-qtext" style="font-size:1rem;"></h3>
+          <div class="g-choices" id="g-qchoices"></div>
+        </div>
+      </div>
+
+      <div class="g-screen" id="g-scr-result">
+        <div class="g-card" style="text-align:center;display:flex;flex-direction:column;gap:.5rem;align-items:center;">
+          <div style="font-size:2.4rem;">🏆</div>
+          <h1 id="g-resultTitle" style="font-size:1.2rem;font-family:var(--g-font);">เก่งมาก!</h1>
+          <div class="g-stars" id="g-resultStars">★★★</div>
+          <p style="color:var(--g-muted);margin:0;font-size:.88rem;">สรุปผลภารกิจนักคิดสร้างสรรค์ของคุณ</p>
+        </div>
+        <div class="g-stat-grid">
+          <div class="g-stat"><b id="g-statScore">0</b><span>คะแนนรวม</span></div>
+          <div class="g-stat"><b id="g-statTime">00:00</b><span>เวลาที่ใช้</span></div>
+          <div class="g-stat"><b id="g-statCorrect">0/10</b><span>ตอบถูกในกระดาน</span></div>
+          <div class="g-stat"><b id="g-statMistake">0</b><span>จับคู่ผิดกี่ครั้ง</span></div>
+        </div>
+        <button class="g-btn g-btn-primary g-btn-block" id="g-btnShowLeaderboard">ดูอันดับทั้งห้อง</button>
+        <button class="g-btn g-btn-ghost g-btn-block" id="g-btnReplay">เล่นใหม่อีกครั้ง</button>
+      </div>
+
+      <div class="g-screen" id="g-scr-leaderboard">
+        <div class="g-card">
+          <span class="g-eyebrow">กระดานอันดับ</span>
+          <h2 style="font-size:1.1rem;margin-top:.5rem;font-family:var(--g-font);">อันดับคะแนนห้องนี้</h2>
+          <p style="color:var(--g-muted);margin:.3rem 0 0;font-size:.88rem;">รวมผลการเล่นของทุกคนในห้องเดียวกัน เรียงจากคะแนนสูงสุด</p>
+        </div>
+        <div class="g-card">
+          <p class="g-note" id="g-lbStatus">กำลังโหลดอันดับ...</p>
+          <div id="g-lbList"></div>
+        </div>
+        <button class="g-btn g-btn-ghost g-btn-block" id="g-btnLbBack">← กลับไปดูคะแนนของฉัน</button>
+        <button class="g-btn g-btn-primary g-btn-block" id="g-btnLbReplay">เล่นใหม่อีกครั้ง</button>
+      </div>
+
+    </div>
+    <? } ?>
+  </div>
+</div>
+<?!= include('Script'); ?>
+<script>
+(function(){
+"use strict";
+var CLASSROOM_ID = <?!= JSON.stringify(classroomId || '') ?>;
+var SUBJECT_ID = <?!= JSON.stringify(subjectId || '') ?>;
+var MATERIAL_ID = <?!= JSON.stringify(materialId || 'direct') ?>;
+if (!CLASSROOM_ID || !SUBJECT_ID) return;
+
+var TOPICS = [
+  {
+    title:"1. สถานการณ์เศรษฐกิจยุคปัจจุบันกับความคิดสร้างสรรค์",
+    bullets:[
+      "เศรษฐกิจโลกและไทยเติบโตในอัตราต่ำ ปี 2567 ไทยโตราว 2.7%",
+      "ธุรกิจจึงต้องใช้ความคิดสร้างสรรค์สร้างความแตกต่างและทางเลือกใหม่",
+      "ความคิดสร้างสรรค์คือกระบวนการของสมองที่สร้างมุมมองใหม่"
+    ],
+    svgCaption:"เปรียบเทียบอัตราการเติบโตทางเศรษฐกิจปี 2567: โลก ไทย และอาเซียน-5",
+    svg:'<svg viewBox="0 0 380 180" role="img" aria-label="กราฟแท่งเปรียบเทียบอัตราการเติบโตทางเศรษฐกิจปี 2567 โลก 3.1 เปอร์เซ็นต์ ไทย 2.7 เปอร์เซ็นต์ อาเซียนห้า 4.7 เปอร์เซ็นต์">'+
+      '<line x1="20" y1="150" x2="360" y2="150" stroke="currentColor" stroke-width="1.5"/>'+
+      '<rect x="40" y="81.8" width="70" height="68.2" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/>'+
+      '<text x="75" y="74" text-anchor="middle" font-size="12" fill="currentColor">3.1%</text>'+
+      '<text x="75" y="166" text-anchor="middle" font-size="10.5" fill="currentColor" opacity=".75">เศรษฐกิจโลก</text>'+
+      '<rect x="150" y="90.6" width="70" height="59.4" rx="4" style="fill:var(--g-accent)" stroke="currentColor" stroke-width="2"/>'+
+      '<text x="185" y="83" text-anchor="middle" font-size="12" font-weight="700" fill="currentColor">2.7%</text>'+
+      '<text x="185" y="166" text-anchor="middle" font-size="10.5" fill="currentColor">ไทย</text>'+
+      '<rect x="260" y="46.6" width="70" height="103.4" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/>'+
+      '<text x="295" y="39" text-anchor="middle" font-size="12" fill="currentColor">4.7%</text>'+
+      '<text x="295" y="166" text-anchor="middle" font-size="10.5" fill="currentColor" opacity=".75">อาเซียน-5</text>'+
+      '</svg>',
+    check:{q:"ทำไมธุรกิจในยุคเศรษฐกิจชะลอตัวจึงต้องพึ่งพาความคิดสร้างสรรค์?",
+      choices:["เพื่อสร้างความแตกต่างและทางเลือกใหม่ในการแข่งขัน","เพื่อลดจำนวนสินค้าให้น้อยลง","เพื่อหยุดการพัฒนาสินค้าใหม่","เพื่อเลียนแบบคู่แข่งให้เหมือนที่สุด"], a:0,
+      explain:"ในภาวะเศรษฐกิจเติบโตต่ำ ธุรกิจต้องใช้ความคิดสร้างสรรค์สร้างความแตกต่างและทางเลือกใหม่เพื่อแข่งขัน"}
+  },
+  {
+    title:"2. ความคิดสร้างสรรค์สู่เศรษฐกิจและอุตสาหกรรมสร้างสรรค์",
+    bullets:[
+      "เศรษฐกิจสร้างสรรค์มีรากฐานจากความคิด ทักษะ และความสามารถของบุคคล",
+      "ต่อยอดเป็นอุตสาหกรรมสร้างสรรค์ 4 ประเภท",
+      "แปรรูปความคิดให้เป็นสินค้า/บริการที่จับต้องได้"
+    ],
+    svgCaption:"เศรษฐกิจสร้างสรรค์แตกแขนงเป็นอุตสาหกรรมสร้างสรรค์ 4 ประเภท",
+    svg:'<svg viewBox="0 0 480 190" role="img" aria-label="แผนภาพแตกกิ่งแสดงเศรษฐกิจสร้างสรรค์แยกเป็นอุตสาหกรรมสร้างสรรค์ 4 ประเภท ได้แก่ มรดกทางวัฒนธรรม ศิลปะ สื่อ และงานสร้างสรรค์ตามลักษณะงาน">'+
+      '<line x1="240" y1="54" x2="60" y2="110" stroke="currentColor" stroke-width="1.3"/>'+
+      '<line x1="240" y1="54" x2="180" y2="110" stroke="currentColor" stroke-width="1.3"/>'+
+      '<line x1="240" y1="54" x2="300" y2="110" stroke="currentColor" stroke-width="1.3"/>'+
+      '<line x1="240" y1="54" x2="420" y2="110" stroke="currentColor" stroke-width="1.3"/>'+
+      '<rect x="190" y="10" width="100" height="44" rx="10" style="fill:var(--g-accent)" stroke="currentColor" stroke-width="2"/>'+
+      '<text x="240" y="37" text-anchor="middle" font-size="11.5" font-weight="700" style="fill:var(--g-accent-ink)">เศรษฐกิจสร้างสรรค์</text>'+
+      '<rect x="10" y="110" width="100" height="54" rx="9" fill="none" stroke="currentColor" stroke-width="1.5"/>'+
+      '<text x="60" y="134" text-anchor="middle" font-size="10.5" fill="currentColor">มรดก</text>'+
+      '<text x="60" y="148" text-anchor="middle" font-size="10.5" fill="currentColor">ทางวัฒนธรรม</text>'+
+      '<rect x="130" y="110" width="100" height="54" rx="9" fill="none" stroke="currentColor" stroke-width="1.5"/>'+
+      '<text x="180" y="141" text-anchor="middle" font-size="11" fill="currentColor">ศิลปะ</text>'+
+      '<rect x="250" y="110" width="100" height="54" rx="9" fill="none" stroke="currentColor" stroke-width="1.5"/>'+
+      '<text x="300" y="141" text-anchor="middle" font-size="11" fill="currentColor">สื่อ</text>'+
+      '<rect x="370" y="110" width="100" height="54" rx="9" fill="none" stroke="currentColor" stroke-width="1.5"/>'+
+      '<text x="420" y="134" text-anchor="middle" font-size="10" fill="currentColor">งานสร้างสรรค์</text>'+
+      '<text x="420" y="148" text-anchor="middle" font-size="10" fill="currentColor">ตามลักษณะงาน</text>'+
+      '</svg>',
+    check:{q:"อุตสาหกรรมสร้างสรรค์ประเภทใดครอบคลุมภาพยนตร์ สื่อสิ่งพิมพ์ และสื่อดิจิทัล?",
+      choices:["สื่อ (Media)","มรดกทางวัฒนธรรม","ศิลปะ","งานสร้างสรรค์ตามลักษณะงาน"], a:0,
+      explain:"ประเภท \"สื่อ (Media)\" ครอบคลุมภาพยนตร์ สื่อสิ่งพิมพ์ กระจายเสียง และสื่อดิจิทัลต่างๆ"}
+  },
+  {
+    title:"3. การขับเคลื่อนนวัตกรรมของอุตสาหกรรมสร้างสรรค์ในปัจจุบัน",
+    bullets:[
+      "หน่วยงานรัฐ เช่น สำนักงานส่งเสริมเศรษฐกิจสร้างสรรค์ (CEA) ผลักดันหลายโครงการ",
+      "ตัวอย่าง: Pakk Taii Design Week, Music Exchange, Content Lab",
+      "มุ่งพัฒนาอุตสาหกรรมสร้างสรรค์ไทยให้ก้าวสู่ตลาดสากล"
+    ],
+    svgCaption:"ตัวอย่างโครงการที่ CEA ผลักดันเพื่อส่งเสริมอุตสาหกรรมสร้างสรรค์ไทย",
+    svg:'<svg viewBox="0 0 420 200" role="img" aria-label="แผนภาพแสดงโครงการส่งเสริมอุตสาหกรรมสร้างสรรค์ไทย เชื่อมโยงตัวอย่าง 3 โครงการ">'+
+      '<line x1="210" y1="100" x2="210" y2="35" stroke="currentColor" stroke-width="1.3"/>'+
+      '<line x1="210" y1="100" x2="85" y2="170" stroke="currentColor" stroke-width="1.3"/>'+
+      '<line x1="210" y1="100" x2="335" y2="170" stroke="currentColor" stroke-width="1.3"/>'+
+      '<rect x="140" y="78" width="140" height="44" rx="10" style="fill:var(--g-accent)" stroke="currentColor" stroke-width="2"/>'+
+      '<text x="210" y="105" text-anchor="middle" font-size="11" font-weight="700" style="fill:var(--g-accent-ink)">โครงการส่งเสริม (CEA)</text>'+
+      '<rect x="140" y="15" width="140" height="40" rx="9" fill="none" stroke="currentColor" stroke-width="1.5"/>'+
+      '<text x="210" y="39" text-anchor="middle" font-size="10.5" fill="currentColor">Pakk Taii Design Week</text>'+
+      '<rect x="20" y="150" width="130" height="40" rx="9" fill="none" stroke="currentColor" stroke-width="1.5"/>'+
+      '<text x="85" y="174" text-anchor="middle" font-size="10.5" fill="currentColor">Music Exchange</text>'+
+      '<rect x="270" y="150" width="130" height="40" rx="9" fill="none" stroke="currentColor" stroke-width="1.5"/>'+
+      '<text x="335" y="174" text-anchor="middle" font-size="10.5" fill="currentColor">Content Lab</text>'+
+      '</svg>',
+    check:{q:"โครงการใดในเนื้อหาที่ส่งเสริมอุตสาหกรรมดนตรีและศิลปินไทยสู่ตลาดสากล?",
+      choices:["Music Exchange","Pakk Taii Design Week","Content Lab","BOOST/PLAY/MEASURE"], a:0,
+      explain:"Music Exchange เป็นโครงการส่งเสริมศิลปินและธุรกิจเทศกาลดนตรีของไทยสู่ตลาดสากล"}
+  }
+];
+
+var PAIRS = [
+  {en:"Fluency", th:"ความคิดคล่องแคล่ว"},
+  {en:"Flexibility", th:"ความคิดยืดหยุ่น"},
+  {en:"Originality", th:"ความคิดริเริ่ม"},
+  {en:"Elaboration", th:"ความคิดละเอียดลออ"},
+  {en:"Expert", th:"ความเชี่ยวชาญ"},
+  {en:"Motivation", th:"แรงจูงใจ"},
+  {en:"Creative Economy", th:"เศรษฐกิจสร้างสรรค์"}
+];
+
+var QUESTIONS = [
+  {q:"\"ความคิดสร้างสรรค์\" คืออะไร?", choices:["การลอกเลียนแบบสินค้าคู่แข่ง","กระบวนการของสมองที่ทำให้เกิดมุมมองใหม่ ต่อยอดหรือคิดขึ้นใหม่","การลดราคาสินค้า","การจดทะเบียนบริษัท"], a:1},
+  {q:"เศรษฐกิจไทยปี 2567 ตามเนื้อหา มีแนวโน้มขยายตัวประมาณกี่เปอร์เซ็นต์?", choices:["1.5%","2.7%","4.7%","6.0%"], a:1},
+  {q:"\"เศรษฐกิจสร้างสรรค์ (Creative Economy)\" หมายถึงอะไร?", choices:["เศรษฐกิจที่พึ่งพาการส่งออกวัตถุดิบ","เศรษฐกิจที่มีรากฐานจากความคิดสร้างสรรค์ ทักษะ และความสามารถพิเศษของบุคคล","เศรษฐกิจที่ใช้เงินกู้เป็นหลัก","เศรษฐกิจแบบพอเพียง"], a:1},
+  {q:"องค์ประกอบของความคิดสร้างสรรค์ในองค์กรตามเนื้อหามี 3 ด้าน ยกเว้นข้อใด?", choices:["Expert","Creative skills","Teamwork","Motivation"], a:2},
+  {q:"ประเภทอุตสาหกรรมสร้างสรรค์ตามเนื้อหามีกี่ประเภท?", choices:["2 ประเภท","3 ประเภท","4 ประเภท","6 ประเภท"], a:2},
+  {q:"ลักษณะของความคิดสร้างสรรค์ \"Elaboration\" หมายถึงข้อใด?", choices:["ความคิดคล่องแคล่ว","ความคิดยืดหยุ่น","ความคิดริเริ่ม","ความคิดละเอียดลออ"], a:3},
+  {q:"ความคิดสร้างสรรค์มีความสำคัญต่อธุรกิจอย่างไร?", choices:["ไม่สำคัญในภาวะเศรษฐกิจชะลอตัว","ช่วยสร้างความแตกต่างและตอบสนองลูกค้าในภาวะแข่งขันสูง","สำคัญเฉพาะธุรกิจขนาดใหญ่เท่านั้น","ใช้ได้เฉพาะงานศิลปะ"], a:1},
+  {q:"หน่วยงานใดส่งเสริมเศรษฐกิจสร้างสรรค์ของไทยตามเนื้อหา?", choices:["สำนักงานส่งเสริมเศรษฐกิจสร้างสรรค์ (องค์การมหาชน)","กระทรวงกลาโหม","ธนาคารแห่งประเทศไทย","กรมสรรพากร"], a:0},
+  {q:"ข้อใดเป็นตัวอย่างโครงการส่งเสริมอุตสาหกรรมสร้างสรรค์ของไทยในเนื้อหา?", choices:["Pakk Taii Design Week","Formula 1","World Cup","Oscar Awards"], a:0},
+  {q:"\"อุตสาหกรรมสร้างสรรค์ (Creative Industries)\" สัมพันธ์กับเศรษฐกิจสร้างสรรค์อย่างไร?", choices:["ไม่มีความเกี่ยวข้องกัน","เป็นส่วนหนึ่งของเศรษฐกิจสร้างสรรค์ที่แปลงความคิดเป็นสินค้า/บริการจับต้องได้","เป็นคู่แข่งกับเศรษฐกิจสร้างสรรค์","มีขนาดใหญ่กว่าเศรษฐกิจสร้างสรรค์เสมอ"], a:1}
+];
+
+var $ = function(id){ return document.getElementById(id); };
+function shuffle(arr){ var a=arr.slice(); for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=a[i]; a[i]=a[j]; a[j]=t;} return a; }
+function fmtTime(ms){ var s=Math.floor(ms/1000); var m=Math.floor(s/60); s=s%60; return (m<10?"0":"")+m+":"+(s<10?"0":"")+s; }
+
+var state = { topicIndex:0, topicBonus:0,
+  matchMistakes:0, matchStart:0, matchTimerId:null,
+  boardIndex:0, boardScore:0, boardCorrect:0, boardStart:0, boardTimerId:null, overallStart:0 };
+
+function showScreen(id){
+  document.querySelectorAll(".g-screen").forEach(function(s){ s.classList.remove("active"); });
+  $(id).classList.add("active");
+  window.scrollTo(0,0);
+}
+
+$("g-btnToObjective").addEventListener("click", function(){ showScreen("g-scr-objective"); });
+$("g-btnToTopics").addEventListener("click", function(){ state.topicIndex = 0; renderTopic(); showScreen("g-scr-topic"); });
+
+function renderTopic(){
+  var t = TOPICS[state.topicIndex];
+  $("g-topicEyebrow").textContent = "หัวข้อที่ " + (state.topicIndex+1) + "/" + TOPICS.length;
+  $("g-topicTitle").textContent = t.title;
+  var bl = $("g-topicBullets"); bl.innerHTML = "";
+  t.bullets.forEach(function(b){ var li=document.createElement("li"); li.textContent=b; bl.appendChild(li); });
+  $("g-topicSvgWrap").innerHTML = t.svg + '<figcaption>'+t.svgCaption+'</figcaption>';
+  $("g-topicQ").textContent = t.check.q;
+  var box = $("g-topicChoices"); box.innerHTML = "";
+  $("g-topicExplain").hidden = true;
+  var btnNext = $("g-btnTopicNext");
+  btnNext.disabled = true;
+  btnNext.textContent = "ตอบคำถามด้านบนก่อนไปต่อ";
+  var order = shuffle(t.check.choices.map(function(c,i){ return {text:c, idx:i}; }));
+  order.forEach(function(opt){
+    var b = document.createElement("button");
+    b.className = "g-choice"; b.type = "button"; b.textContent = opt.text;
+    b.addEventListener("click", function(){
+      var buttons = box.querySelectorAll(".g-choice");
+      buttons.forEach(function(bb){ bb.disabled = true; });
+      var isCorrect = opt.idx === t.check.a;
+      b.classList.add(isCorrect ? "correct" : "wrong");
+      if(!isCorrect){ buttons.forEach(function(bb){ if(bb.textContent === t.check.choices[t.check.a]) bb.classList.add("correct"); }); }
+      else { state.topicBonus += 5; }
+      $("g-topicExplain").hidden = false;
+      $("g-topicExplain").textContent = "💡 " + t.check.explain;
+      btnNext.disabled = false;
+      btnNext.textContent = (state.topicIndex < TOPICS.length-1) ? "ไปหัวข้อถัดไป" : "เริ่มด่านที่ 1: จับคู่ศัพท์";
+    });
+    box.appendChild(b);
+  });
+}
+
+$("g-btnTopicNext").addEventListener("click", function(){
+  if(state.topicIndex < TOPICS.length - 1){
+    state.topicIndex++;
+    renderTopic();
+    showScreen("g-scr-topic");
+  } else {
+    state.overallStart = Date.now();
+    startMatch();
+    showScreen("g-scr-match");
+  }
+});
+
+var matchSelected = { en:null, th:null };
+var matchedCount = 0;
+
+function startMatch(){
+  matchedCount = 0; matchSelected = {en:null, th:null}; state.matchMistakes = 0;
+  $("g-matchProgress").textContent = "จับคู่แล้ว 0 / " + PAIRS.length;
+  var enCol = $("g-matchColEn"); var thCol = $("g-matchColTh");
+  enCol.innerHTML = ""; thCol.innerHTML = "";
+  var enShuffled = shuffle(PAIRS.map(function(p,i){ return {text:p.en, idx:i}; }));
+  var thShuffled = shuffle(PAIRS.map(function(p,i){ return {text:p.th, idx:i}; }));
+  enShuffled.forEach(function(item){
+    var b = document.createElement("button");
+    b.className = "g-match-item en"; b.type="button"; b.textContent = item.text; b.dataset.idx = item.idx; b.dataset.side="en";
+    b.addEventListener("click", onMatchClick);
+    enCol.appendChild(b);
+  });
+  thShuffled.forEach(function(item){
+    var b = document.createElement("button");
+    b.className = "g-match-item th"; b.type="button"; b.textContent = item.text; b.dataset.idx = item.idx; b.dataset.side="th";
+    b.addEventListener("click", onMatchClick);
+    thCol.appendChild(b);
+  });
+  state.matchStart = Date.now();
+  clearInterval(state.matchTimerId);
+  state.matchTimerId = setInterval(function(){ $("g-matchTimer").textContent = fmtTime(Date.now()-state.matchStart); }, 500);
+}
+
+function onMatchClick(e){
+  var btn = e.currentTarget;
+  if(btn.disabled) return;
+  var side = btn.dataset.side;
+  if(matchSelected[side]){ matchSelected[side].classList.remove("selected"); }
+  matchSelected[side] = btn;
+  btn.classList.add("selected");
+  if(matchSelected.en && matchSelected.th){
+    var enBtn = matchSelected.en, thBtn = matchSelected.th;
+    if(enBtn.dataset.idx === thBtn.dataset.idx){
+      enBtn.classList.remove("selected"); thBtn.classList.remove("selected");
+      enBtn.classList.add("correct"); thBtn.classList.add("correct");
+      enBtn.disabled = true; thBtn.disabled = true;
+      matchedCount++;
+      $("g-matchProgress").textContent = "จับคู่แล้ว " + matchedCount + " / " + PAIRS.length;
+      matchSelected = {en:null, th:null};
+      if(matchedCount === PAIRS.length){
+        clearInterval(state.matchTimerId);
+        setTimeout(function(){ startBoard(); showScreen("g-scr-board"); }, 500);
+      }
+    } else {
+      enBtn.classList.add("wrong"); thBtn.classList.add("wrong");
+      state.matchMistakes++;
+      setTimeout(function(){
+        enBtn.classList.remove("selected","wrong"); thBtn.classList.remove("selected","wrong");
+      }, 500);
+      matchSelected = {en:null, th:null};
+    }
+  }
+}
+
+function layoutTile(i, cols){
+  var row = Math.floor(i/cols);
+  var colInRow = i % cols;
+  var col = (row % 2 === 0) ? colInRow : (cols - 1 - colInRow);
+  return { row: row+1, col: col+1 };
+}
+
+function renderBoard(){
+  var cols = 5;
+  var board = $("g-board");
+  board.innerHTML = "";
+  QUESTIONS.forEach(function(_, i){
+    var pos = layoutTile(i, cols);
+    var tile = document.createElement("div");
+    tile.className = "g-tile";
+    tile.id = "g-tile-" + i;
+    tile.style.gridRow = pos.row; tile.style.gridColumn = pos.col;
+    tile.textContent = (i+1);
+    board.appendChild(tile);
+  });
+}
+
+function updateBoardTiles(){
+  QUESTIONS.forEach(function(_, i){
+    var tile = $("g-tile-"+i);
+    tile.classList.remove("done","current");
+    if(i < state.boardIndex){ tile.classList.add("done"); tile.textContent = "✓"; }
+    else if(i === state.boardIndex){ tile.classList.add("current"); tile.textContent = "💡"; }
+    else { tile.textContent = (i+1); }
+  });
+}
+
+function startBoard(){
+  state.boardIndex = 0; state.boardScore = 0; state.boardCorrect = 0;
+  $("g-boardScoreLabel").textContent = "คะแนน: 0";
+  renderBoard();
+  updateBoardTiles();
+  state.boardStart = Date.now();
+  clearInterval(state.boardTimerId);
+  state.boardTimerId = setInterval(function(){ $("g-boardTimer").textContent = fmtTime(Date.now()-state.boardStart); }, 500);
+  showQuestion();
+}
+
+function showQuestion(){
+  var q = QUESTIONS[state.boardIndex];
+  $("g-boardProgress").textContent = "ตอบคำถามให้ถูกเพื่อเดินหน้า — ข้อที่ " + (state.boardIndex+1) + "/" + QUESTIONS.length;
+  $("g-qtext").textContent = q.q;
+  var box = $("g-qchoices"); box.innerHTML = "";
+  var order = shuffle(q.choices.map(function(c,i){ return {text:c, idx:i}; }));
+  order.forEach(function(opt){
+    var b = document.createElement("button");
+    b.className = "g-choice"; b.type = "button"; b.textContent = opt.text;
+    b.addEventListener("click", function(){ onAnswer(opt.idx === q.a, b, box); });
+    box.appendChild(b);
+  });
+  $("g-qcard").hidden = false;
+}
+
+function onAnswer(isCorrect, btn, box){
+  var buttons = box.querySelectorAll(".g-choice");
+  buttons.forEach(function(b){ b.disabled = true; });
+  var q = QUESTIONS[state.boardIndex];
+  btn.classList.add(isCorrect ? "correct" : "wrong");
+  if(!isCorrect){
+    buttons.forEach(function(b){ if(b.textContent === q.choices[q.a]) b.classList.add("correct"); });
+  }
+  if(isCorrect){ state.boardScore += 10; state.boardCorrect++; }
+  $("g-boardScoreLabel").textContent = "คะแนน: " + state.boardScore;
+  setTimeout(function(){
+    state.boardIndex++;
+    updateBoardTiles();
+    if(state.boardIndex >= QUESTIONS.length){
+      clearInterval(state.boardTimerId);
+      $("g-qcard").hidden = true;
+      setTimeout(function(){ finishGame(); showScreen("g-scr-result"); }, 400);
+    } else {
+      showQuestion();
+    }
+  }, 900);
+}
+
+function finishGame(){
+  var name = $("g-playerName").value.trim();
+  $("g-resultTitle").textContent = name ? ("เก่งมาก " + name + "!") : "เก่งมาก!";
+  var matchBonus = Math.max(0, 30 - state.matchMistakes*5);
+  var totalScore = state.boardScore + matchBonus + state.topicBonus;
+  var maxScore = QUESTIONS.length*10 + 30 + TOPICS.length*5;
+  var timeMs = Date.now() - state.overallStart;
+  $("g-statScore").textContent = totalScore;
+  $("g-statTime").textContent = fmtTime(timeMs);
+  $("g-statCorrect").textContent = state.boardCorrect + "/" + QUESTIONS.length;
+  $("g-statMistake").textContent = state.matchMistakes;
+  var pct = totalScore / maxScore;
+  var stars = pct >= 0.85 ? 3 : (pct >= 0.55 ? 2 : 1);
+  $("g-resultStars").textContent = "★★★".slice(0, stars) + "☆☆☆".slice(0, 3-stars);
+
+  google.script.run.recordGameScore(CLASSROOM_ID, SUBJECT_ID, MATERIAL_ID, name, totalScore, timeMs, state.boardCorrect);
+}
+
+function loadLeaderboard(){
+  var statusEl = $("g-lbStatus"); var listEl = $("g-lbList");
+  listEl.innerHTML = "";
+  statusEl.hidden = false;
+  statusEl.textContent = "กำลังโหลดอันดับ...";
+  google.script.run.withSuccessHandler(function(list){
+    if(!list.length){ statusEl.textContent = "ยังไม่มีใครเล่นจบเกมนี้ในห้องนี้ เป็นคนแรกเลย!"; return; }
+    statusEl.hidden = true;
+    list.forEach(function(d, i){
+      var rank = i+1;
+      var row = document.createElement("div"); row.className = "g-lb-row";
+      var badge = document.createElement("div");
+      if(rank === 1){ badge.className = "g-lb-badge"; badge.textContent = "🥇"; }
+      else if(rank === 2){ badge.className = "g-lb-badge"; badge.textContent = "🥈"; }
+      else if(rank === 3){ badge.className = "g-lb-badge"; badge.textContent = "🥉"; }
+      else if(rank <= 5){ badge.className = "g-lb-badge"; badge.textContent = String(rank); }
+      else { badge.className = "g-lb-rank"; badge.textContent = String(rank); }
+      var name = document.createElement("div"); name.className = "g-lb-name"; name.textContent = d.name || "ผู้เล่นไม่ระบุชื่อ";
+      var score = document.createElement("div"); score.className = "g-lb-score"; score.textContent = d.score;
+      row.appendChild(badge); row.appendChild(name); row.appendChild(score);
+      listEl.appendChild(row);
+    });
+  }).withFailureHandler(function(){
+    statusEl.hidden = false;
+    statusEl.textContent = "ไม่สามารถโหลดอันดับได้ในขณะนี้ ลองใหม่อีกครั้ง";
+  }).getGameLeaderboard(CLASSROOM_ID, SUBJECT_ID, MATERIAL_ID);
+}
+
+$("g-btnShowLeaderboard").addEventListener("click", function(){ loadLeaderboard(); showScreen("g-scr-leaderboard"); });
+$("g-btnLbBack").addEventListener("click", function(){ showScreen("g-scr-result"); });
+
+function resetGame(){
+  state.topicIndex = 0; state.topicBonus = 0; state.matchMistakes = 0; state.boardIndex = 0; state.boardScore = 0; state.boardCorrect = 0;
+  showScreen("g-scr-cover");
+}
+$("g-btnReplay").addEventListener("click", resetGame);
+$("g-btnLbReplay").addEventListener("click", resetGame);
+
+})();
+</script>
+</body>
+</html>
