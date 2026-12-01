@@ -63,11 +63,23 @@
             '<div class="mtitle">' + escapeHtml(m.title) + '</div>' +
             '<div class="mtype">' + (m.type === 'game' ? '🎮 เกมในระบบ' : '🔗 ลิงก์ภายนอก') + '</div>' +
           '</div>' +
+          '<button class="btn small secondary" onclick="copyMaterialLink(\'' + openHref + '\')" title="คัดลอกลิงก์นี้ไปแจกนักเรียน">📋 คัดลอกลิงก์</button> ' +
           '<a class="btn small" href="' + openHref + '"' + openAttrs + '>เปิด</a> ' +
           deleteBtn +
           '</div>';
       }).join('');
     });
+  }
+
+  function copyMaterialLink(url) {
+    function fallback() { prompt('คัดลอกลิงก์นี้ไปแจกนักเรียน:', url); }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(function () {
+        showToast('คัดลอกลิงก์แล้ว ส่งให้นักเรียนได้เลย', 'ok');
+      }).catch(fallback);
+    } else {
+      fallback();
+    }
   }
 
   function removeMaterial(id) {

@@ -70,7 +70,14 @@
 </head>
 <body>
 <div class="app-shell">
-  <?!= include('Nav', {config: config, appUrl: appUrl, currentPage: 'Materials', classrooms: classrooms, subjects: subjects, classroomId: classroomId, subjectId: subjectId}); ?>
+  <div class="topbar">
+    <div class="topbar-inner">
+      <div>
+        <div class="title">🎮 เกมประกอบการสอน</div>
+        <div class="school"><?= config.SCHOOL_NAME ?><? if (classroom) { ?> · <?= classroom.name ?><? } ?><? if (subject) { ?> · <?= subject.name ?><? } ?></div>
+      </div>
+    </div>
+  </div>
   <div class="main">
     <? if (!classroomId || !subjectId) { ?>
     <div class="card"><h2>ยังไม่พร้อมเล่นเกม</h2><div class="sub">กรุณาเลือกห้องเรียนและรายวิชาที่แถบด้านบนก่อน</div></div>
