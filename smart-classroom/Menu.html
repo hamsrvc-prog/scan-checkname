@@ -26,6 +26,7 @@
       <div class="row">
         <a class="btn secondary" id="sheet-link" href="#" target="_blank" rel="noopener">📄 เปิดสเปรดชีตข้อมูลดิบ</a>
         <a class="btn secondary" href="<?= appUrl ?>?page=Setup&classroom=<?= classroomId ?>&subject=<?= subjectId ?>">⚙️ จัดการห้องเรียน/รายวิชาทั้งหมด</a>
+        <button class="btn secondary" id="student-link-btn" type="button">👨‍🎓 คัดลอกลิงก์ให้นักเรียนดูคะแนน (ห้องนี้)</button>
       </div>
     </div>
 
@@ -71,6 +72,23 @@
     var el = document.getElementById('sheet-link');
     if (el) el.href = url;
   });
+
+  var studentLinkBtn = document.getElementById('student-link-btn');
+  if (studentLinkBtn) {
+    studentLinkBtn.onclick = function () {
+      var url = "<?= appUrl ?>?page=StudentView&classroom=<?= classroomId ?>";
+      function fallback() {
+        prompt('คัดลอกลิงก์นี้ไปส่งให้นักเรียน:', url);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(function () {
+          showToast('คัดลอกลิงก์แล้ว ส่งให้นักเรียนได้เลย', 'ok');
+        }).catch(fallback);
+      } else {
+        fallback();
+      }
+    };
+  }
 </script>
 </body>
 </html>

@@ -62,7 +62,7 @@ const SHEETS = {
 const ALLOWED_PAGES = [
   'Menu', 'Setup', 'Roster', 'Attendance', 'AttendanceSummary',
   'ScoreEntry', 'ScoreSummary', 'Affective', 'GrandSummary', 'Materials',
-  'GamePurchasing', 'GamePromotion', 'GameCreative'
+  'GamePurchasing', 'GamePromotion', 'GameCreative', 'StudentView'
 ];
 
 // ============================================================
@@ -87,6 +87,8 @@ function doGet(e) {
   tmpl.classroom = ctx.classroom;
   tmpl.subject = ctx.subject;
   tmpl.materialId = (e && e.parameter && e.parameter.material) || '';
+  const rawClassroomParam = (e && e.parameter && e.parameter.classroom) || '';
+  tmpl.classroomLocked = !!(rawClassroomParam && ctx.classrooms.some(function (c) { return c.id === String(rawClassroomParam); }));
 
   return tmpl.evaluate()
     .setTitle(CONFIG.APP_TITLE)
@@ -821,7 +823,72 @@ function getGrandSummary(classroomId, subjectId) {
 }
 
 // ============================================================
-// 11) สื่อการสอนประจำวิชา (Materials) — แยกตาม (ห้องเรียน, รายวิชา)
+// 11) มุมมองนักเรียน (StudentView) — นักเรียนกรอกรหัส/เลขที่ของตัวเองดูสรุปผลทุกวิชาที่ห้องตนเรียน
+//     ไม่ใช่ระบบล็อกอินจริง เป็นเพียงการค้นหาด้วยรหัสที่ตัวเองรู้ เหมาะกับการใช้งานภายในห้องเรียนเท่านั้น
+// ============================================================
+
+// วิชาที่ห้องเรียนหนึ่งเคยมีข้อมูล (เช็คชื่อ/คะแนน/จิตพิสัย/คะแนนสอบ/สื่อการสอน) อย่างน้อย 1 รายการ
+function getSubjectsUsedByClassroom(classroomId) {
+  const ids = {};
+  ['ATTEND', 'SCORE', 'AFFECT', 'EXAM', 'MATERIAL'].forEach(function (key) {
+    readSheetAsObjects_(key).forEach(function (r) {
+      if (String(r['รหัสห้อง']) === String(classroomId)) ids[String(r['รหัสวิชา'])] = true;
+    });
+  });
+  return listSubjects().filter(function (s) { return ids[s.id]; });
+}
+
+// สรุปผลของนักเรียนคนเดียว ทุกวิชาที่ห้องเรียนนั้นมีข้อมูล ค้นด้วยรหัสนักศึกษา หรือเลขที่ (ถ้ารหัสไม่ตรงและกรอกเป็นตัวเลขล้วน)
+function getStudentReport(classroomId, codeOrNo) {
+  const roster = getRoster(classroomId);
+  const query = String(codeOrNo || '').trim();
+  if (!query) return { ok: false, message: 'กรุณากรอกรหัสนักศึกษาหรือเลขที่ของตนเอง' };
+
+  let student = roster.find(function (s) { return String(s.code).trim() !== '' && String(s.code).trim() === query; });
+  if (!student && /^\d+$/.test(query)) {
+    student = roster.find(function (s) { return Number(s.no) === Number(query); });
+  }
+  if (!student) return { ok: false, message: 'ไม่พบนักเรียนที่มีรหัส/เลขที่นี้ในห้องที่เลือก ตรวจสอบห้องเรียนและรหัสอีกครั้ง' };
+
+  const subjects = getSubjectsUsedByClassroom(classroomId);
+  const subjectReports = subjects.map(function (subj) {
+    const attendRow = getAttendanceSummary(classroomId, subj.id).students.find(function (s) { return s.no === student.no; });
+    const scoreSum = getScoreSummary(classroomId, subj.id);
+    const scoreRow = scoreSum.students.find(function (s) { return s.no === student.no; });
+    const items = readSheetAsObjects_('SCORE').filter(function (r) {
+      return String(r['รหัสห้อง']) === String(classroomId) && String(r['รหัสวิชา']) === String(subj.id) && Number(r['เลขที่']) === Number(student.no);
+    }).map(function (r) { return { name: String(r['รายการ']), got: Number(r['ได้']) || 0, max: Number(r['เต็ม']) || 0 }; });
+    const affectRow = getAffectiveSummary(classroomId, subj.id).find(function (s) { return s.no === student.no; });
+    const exam = getExamScores(classroomId, subj.id)[student.no] || { mid: 0, final: 0 };
+    const materials = getMaterials(classroomId, subj.id).map(function (m) { return { id: m.id, chapter: m.chapter, title: m.title, type: m.type, value: m.value }; });
+
+    const keepScore = scoreRow && scoreRow.max > 0 ? Math.round((scoreRow.got / scoreRow.max) * CONFIG.MAX_KEEP * 100) / 100 : 0;
+    const mid = Math.max(0, Math.min(CONFIG.MAX_MID, Number(exam.mid) || 0));
+    const fin = Math.max(0, Math.min(CONFIG.MAX_FINAL, Number(exam.final) || 0));
+    const affectScore = affectRow ? affectRow.score : 0;
+    const total = Math.round((keepScore + mid + fin + affectScore) * 100) / 100;
+
+    return {
+      subjectId: subj.id, subjectName: subj.name,
+      attendPercent: attendRow ? attendRow.percent : null, attendFlag: attendRow ? attendRow.flag : '',
+      present: attendRow ? attendRow.present : 0, absent: attendRow ? attendRow.absent : 0,
+      leave: attendRow ? attendRow.leave : 0, late: attendRow ? attendRow.late : 0, checked: attendRow ? attendRow.checked : 0,
+      items: items,
+      keepScore: keepScore, affectScore: affectScore, mid: mid, final: fin, total: total,
+      materials: materials
+    };
+  });
+
+  return {
+    ok: true,
+    student: { no: student.no, name: student.name, nick: student.nick, code: student.code },
+    maxBreakdown: { keep: CONFIG.MAX_KEEP, mid: CONFIG.MAX_MID, final: CONFIG.MAX_FINAL, affect: CONFIG.MAX_AFFECTIVE, total: 100 },
+    subjects: subjectReports
+  };
+}
+
+// ============================================================
+// 12) สื่อการสอนประจำวิชา (Materials) — แยกตาม (ห้องเรียน, รายวิชา)
 //     คะแนนเกมเป็นเพียงคะแนนกระตุ้นการเรียน ไม่นับรวมเข้าคะแนน 100 เต็มข้างต้น
 // ============================================================
 function getMaterials(classroomId, subjectId) {
@@ -875,7 +942,7 @@ function deleteMaterial(classroomId, subjectId, materialId) {
 }
 
 // ============================================================
-// 12) คะแนนเกม (ไม่นับรวมเข้าคะแนน 100 เต็ม — ใช้กระตุ้นการเรียนเท่านั้น)
+// 13) คะแนนเกม (ไม่นับรวมเข้าคะแนน 100 เต็ม — ใช้กระตุ้นการเรียนเท่านั้น)
 // ============================================================
 function recordGameScore(classroomId, subjectId, materialId, playerName, score, timeMs, correctCount) {
   const sheet = getSheet_('GAME');

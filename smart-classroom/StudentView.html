@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <?!= include('Style'); ?>
+</head>
+<body>
+<div class="app-shell">
+  <div class="topbar">
+    <div class="topbar-inner">
+      <div>
+        <div class="title">🎓 ตรวจสอบคะแนนนักเรียน</div>
+        <div class="school"><?= config.SCHOOL_NAME ?></div>
+      </div>
+    </div>
+  </div>
+  <div class="main">
+
+    <? if (!classrooms || !classrooms.length) { ?>
+    <div class="card">
+      <h2>ยังไม่มีห้องเรียนในระบบ</h2>
+      <div class="sub">กรุณาติดต่อครูผู้สอนให้ตั้งค่าห้องเรียนก่อน</div>
+    </div>
+    <? } else { ?>
+
+    <div class="card">
+      <h2>ดูคะแนนและงานของตัวเอง</h2>
+      <div class="sub">เลือกห้องเรียน แล้วกรอก "รหัสนักศึกษา" หรือ "เลขที่" ของตัวเอง — หน้านี้เป็นการค้นหาด้วยรหัสที่รู้เฉพาะตัว ไม่ใช่ระบบล็อกอิน กรุณาอย่าบอกรหัสให้เพื่อนใช้แทนกัน</div>
+      <div class="row">
+        <label>ห้องเรียน</label>
+        <select id="sv-classroom"></select>
+        <label>รหัสนักศึกษา/เลขที่</label>
+        <input type="text" id="sv-code" placeholder="เช่น 12345 หรือ 7" style="width:160px;">
+        <button class="btn success" id="sv-go">🔎 ดูคะแนนของฉัน</button>
+      </div>
+    </div>
+
+    <div id="sv-error"></div>
+    <div id="sv-result"></div>
+    <? } ?>
+
+  </div>
+</div>
+<?!= include('Script'); ?>
+<script>
+  var CLASSROOMS = <?!= JSON.stringify(classrooms || []) ?>;
+  var DEFAULT_CLASSROOM = <?!= JSON.stringify(classroomId || '') ?>;
+  var CLASSROOM_LOCKED = <?!= JSON.stringify(!!classroomLocked) ?>;
+  var MAXB = <?!= JSON.stringify({keep: config.MAX_KEEP, mid: config.MAX_MID, final: config.MAX_FINAL, affect: config.MAX_AFFECTIVE}) ?>;
+
+  var sel = document.getElementById('sv-classroom');
+  if (sel) {
+    sel.innerHTML = CLASSROOMS.map(function (c) {
+      return '<option value="' + c.id + '"' + (c.id === DEFAULT_CLASSROOM ? ' selected' : '') + '>' + escapeHtml(c.name) + ' (' + escapeHtml(c.level) + ')</option>';
+    }).join('');
+    if (CLASSROOM_LOCKED) { sel.disabled = true; }
+  }
+
+  function flagPill(flag) {
+    if (flag === 'เสี่ยง') return '<span class="pill bad">เสี่ยง</span>';
+    if (flag === 'ต้องติดตาม') return '<span class="pill warn">ต้องติดตาม</span>';
+    if (flag === 'ปกติ') return '<span class="pill ok">ปกติ</span>';
+    return '<span class="pill muted">ยังไม่มีการเช็คชื่อ</span>';
+  }
+
+  function materialLink(classroomId, subjectId, m) {
+    if (m.type === 'game') {
+      return '<?= appUrl ?>?page=' + m.value + '&classroom=' + classroomId + '&subject=' + subjectId + '&material=' + m.id;
+    }
+    return m.value;
+  }
+
+  function renderSubjectCard(classroomId, s) {
+    var itemsRows = s.items.length
+      ? s.items.map(function (it) { return '<tr><td class="name-cell">' + escapeHtml(it.name) + '</td><td>' + it.got + '</td><td>' + it.max + '</td></tr>'; }).join('')
+      : '<tr><td colspan="3" class="empty">ยังไม่มีรายการคะแนนเก็บ</td></tr>';
+
+    var materialsHtml = s.materials.length
+      ? s.materials.map(function (m) {
+          return '<div class="material-card"><div class="chapter">' + m.chapter + '</div>' +
+            '<div style="flex:1;min-width:0;"><div class="mtitle">' + escapeHtml(m.title) + '</div>' +
+            '<div class="mtype">' + (m.type === 'game' ? '🎮 เกมในระบบ' : '🔗 ลิงก์ภายนอก') + '</div></div>' +
+            '<a class="btn small" href="' + materialLink(classroomId, s.subjectId, m) + '"' + (m.type === 'game' ? '' : ' target="_blank" rel="noopener"') + '>เปิด</a></div>';
+        }).join('')
+      : '<div class="empty">ยังไม่มีสื่อการสอนในวิชานี้</div>';
+
+    return '<div class="card">' +
+      '<h2>📘 ' + escapeHtml(s.subjectName) + '</h2>' +
+      '<div class="row" style="margin-bottom:10px;">' +
+        '<span class="sub" style="margin:0;">เข้าเรียน: <b>' + (s.attendPercent === null ? '–' : s.attendPercent + '%') + '</b> (' + s.checked + ' สัปดาห์ที่เช็คแล้ว)</span>' +
+        flagPill(s.attendFlag) +
+      '</div>' +
+      '<div class="table-scroll">' +
+        '<table class="grid"><thead><tr><th style="text-align:left;">รายการงาน/คะแนนเก็บ</th><th>ได้</th><th>เต็ม</th></tr></thead><tbody>' + itemsRows + '</tbody></table>' +
+      '</div>' +
+      '<div class="table-scroll" style="margin-top:12px;">' +
+        '<table class="grid">' +
+          '<tr><th>เก็บ /' + MAXB.keep + '</th><th>จิตพิสัย /' + MAXB.affect + '</th><th>กลางภาค /' + MAXB.mid + '</th><th>ปลายภาค /' + MAXB.final + '</th><th>รวม /100</th></tr>' +
+          '<tr><td>' + s.keepScore + '</td><td>' + s.affectScore + '</td><td>' + s.mid + '</td><td>' + s.final + '</td><td><b>' + s.total + '</b></td></tr>' +
+        '</table>' +
+      '</div>' +
+      '<h2 style="font-size:15px;margin-top:16px;">📚 สื่อการสอนวิชานี้</h2>' +
+      materialsHtml +
+      '</div>';
+  }
+
+  function doLookup() {
+    var classroomId = sel.value;
+    var code = document.getElementById('sv-code').value.trim();
+    var errBox = document.getElementById('sv-error');
+    var resultBox = document.getElementById('sv-result');
+    errBox.innerHTML = ''; resultBox.innerHTML = '';
+    if (!classroomId) { showToast('กรุณาเลือกห้องเรียน', 'err'); return; }
+    if (!code) { showToast('กรุณากรอกรหัสนักศึกษาหรือเลขที่', 'err'); return; }
+    runServer('getStudentReport', [classroomId, code], { button: document.getElementById('sv-go') }).then(function (res) {
+      if (!res.ok) {
+        errBox.innerHTML = '<div class="card"><span class="pill bad">ไม่พบข้อมูล</span> ' + escapeHtml(res.message) + '</div>';
+        return;
+      }
+      var header = '<div class="card"><h2>👋 สวัสดี ' + escapeHtml(res.student.nick || res.student.name) + '</h2>' +
+        '<div class="sub">เลขที่ ' + res.student.no + (res.student.code ? ' · รหัส ' + escapeHtml(res.student.code) : '') + ' · ' + escapeHtml(res.student.name) + '</div></div>';
+      var body = res.subjects.length
+        ? res.subjects.map(function (s) { return renderSubjectCard(classroomId, s); }).join('')
+        : '<div class="card"><div class="empty">ยังไม่มีข้อมูลวิชาใดในห้องนี้</div></div>';
+      resultBox.innerHTML = header + body;
+    });
+  }
+
+  var goBtn = document.getElementById('sv-go');
+  if (goBtn) {
+    goBtn.addEventListener('click', doLookup);
+    document.getElementById('sv-code').addEventListener('keydown', function (e) { if (e.key === 'Enter') doLookup(); });
+  }
+</script>
+</body>
+</html>
