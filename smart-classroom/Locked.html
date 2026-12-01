@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <?!= include('Style'); ?>
+</head>
+<body>
+<div class="app-shell">
+  <div class="topbar">
+    <div class="topbar-inner">
+      <div>
+        <div class="title">🔒 <?= config.APP_TITLE ?></div>
+        <div class="school"><?= config.SCHOOL_NAME ?></div>
+      </div>
+    </div>
+  </div>
+  <div class="main" style="max-width:420px;">
+    <div class="card">
+      <h2>หน้านี้สำหรับครูเท่านั้น</h2>
+      <div class="sub">กรุณากรอกรหัสผ่านของครูเพื่อเข้าใช้งานเมนูนี้</div>
+      <? if (wrongPin) { ?>
+      <div class="sub" style="color:#e0483f;font-weight:700;">รหัสผ่านไม่ถูกต้อง ลองใหม่อีกครั้ง</div>
+      <? } ?>
+      <div class="row" style="flex-direction:column;align-items:stretch;">
+        <input type="password" id="pin-input" placeholder="รหัสผ่านครู">
+        <button class="btn success" id="pin-go" style="margin-top:10px;">เข้าสู่ระบบ</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+  var APP_URL = "<?= appUrl ?>";
+  var PAGE = <?!= JSON.stringify(page || 'Menu') ?>;
+  var CLASSROOM_PARAM = <?!= JSON.stringify(classroomParam || '') ?>;
+  var SUBJECT_PARAM = <?!= JSON.stringify(subjectParam || '') ?>;
+
+  function go() {
+    var pin = document.getElementById('pin-input').value;
+    var url = APP_URL + '?page=' + encodeURIComponent(PAGE) + '&pin=' + encodeURIComponent(pin);
+    if (CLASSROOM_PARAM) url += '&classroom=' + encodeURIComponent(CLASSROOM_PARAM);
+    if (SUBJECT_PARAM) url += '&subject=' + encodeURIComponent(SUBJECT_PARAM);
+    window.top.location.href = url;
+  }
+  document.getElementById('pin-go').addEventListener('click', go);
+  document.getElementById('pin-input').addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
+</script>
+</body>
+</html>

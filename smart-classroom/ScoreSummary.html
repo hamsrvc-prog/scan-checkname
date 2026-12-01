@@ -6,7 +6,7 @@
 </head>
 <body>
 <div class="app-shell">
-  <?!= include('Nav', {config: config, appUrl: appUrl, currentPage: 'ScoreSummary', classrooms: classrooms, subjects: subjects, classroomId: classroomId, subjectId: subjectId}); ?>
+  <?!= include('Nav', {config: config, appUrl: appUrl, currentPage: 'ScoreSummary', classrooms: classrooms, subjects: subjects, classroomId: classroomId, subjectId: subjectId, pin: pin}); ?>
   <div class="main">
 
     <? if (!classroomId || !subjectId) { ?>

@@ -6,14 +6,14 @@
 </head>
 <body>
 <div class="app-shell">
-  <?!= include('Nav', {config: config, appUrl: appUrl, currentPage: 'Menu', classrooms: classrooms, subjects: subjects, classroomId: classroomId, subjectId: subjectId}); ?>
+  <?!= include('Nav', {config: config, appUrl: appUrl, currentPage: 'Menu', classrooms: classrooms, subjects: subjects, classroomId: classroomId, subjectId: subjectId, pin: pin}); ?>
   <div class="main">
 
     <? if (!classroom) { ?>
     <div class="card">
       <h2>ยินดีต้อนรับ 👋</h2>
       <div class="sub">เริ่มต้นใช้งานด้วยการเพิ่มห้องเรียนห้องแรกก่อน ระบบจะคำนวณสัปดาห์เช็คชื่อให้อัตโนมัติตามระดับและวันเริ่มเทอมที่ตั้งไว้</div>
-      <a class="btn" href="<?= appUrl ?>?page=Setup">⚙️ ไปตั้งค่าห้องเรียน</a>
+      <a class="btn" href="<?= appUrl ?>?page=Setup&pin=<?= pin ?>">⚙️ ไปตั้งค่าห้องเรียน</a>
     </div>
     <? } else { ?>
     <div class="card">
@@ -25,7 +25,7 @@
       </div>
       <div class="row">
         <a class="btn secondary" id="sheet-link" href="#" target="_blank" rel="noopener">📄 เปิดสเปรดชีตข้อมูลดิบ</a>
-        <a class="btn secondary" href="<?= appUrl ?>?page=Setup&classroom=<?= classroomId ?>&subject=<?= subjectId ?>">⚙️ จัดการห้องเรียน/รายวิชาทั้งหมด</a>
+        <a class="btn secondary" href="<?= appUrl ?>?page=Setup&classroom=<?= classroomId ?>&subject=<?= subjectId ?>&pin=<?= pin ?>">⚙️ จัดการห้องเรียน/รายวิชาทั้งหมด</a>
         <button class="btn secondary" id="student-link-btn" type="button">👨‍🎓 คัดลอกลิงก์ให้นักเรียนดูคะแนน (ห้องนี้)</button>
       </div>
     </div>
@@ -53,14 +53,14 @@
     <div class="card">
       <h2>เมนูการใช้งาน</h2>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:10px;">
-        <a class="btn" href="<?= appUrl ?>?page=Roster&classroom=<?= classroomId ?>&subject=<?= subjectId ?>">🧑‍🎓 1. จัดการรายชื่อนักเรียน</a>
-        <a class="btn" href="<?= appUrl ?>?page=Attendance&classroom=<?= classroomId ?>&subject=<?= subjectId ?>">✅ 2. เช็คชื่อประจำสัปดาห์</a>
-        <a class="btn" href="<?= appUrl ?>?page=AttendanceSummary&classroom=<?= classroomId ?>&subject=<?= subjectId ?>">📅 3. สรุปการเช็คชื่อ</a>
-        <a class="btn" href="<?= appUrl ?>?page=ScoreEntry&classroom=<?= classroomId ?>&subject=<?= subjectId ?>">📝 4. บันทึกคะแนนเก็บ</a>
-        <a class="btn" href="<?= appUrl ?>?page=ScoreSummary&classroom=<?= classroomId ?>&subject=<?= subjectId ?>">📊 5. สรุปภาพรวมคะแนนเก็บ</a>
-        <a class="btn" href="<?= appUrl ?>?page=Affective&classroom=<?= classroomId ?>&subject=<?= subjectId ?>">🌟 6. ให้คะแนนจิตพิสัย</a>
-        <a class="btn success" href="<?= appUrl ?>?page=GrandSummary&classroom=<?= classroomId ?>&subject=<?= subjectId ?>">🏁 7. สรุปรวมทั้งหมด</a>
-        <a class="btn" style="background:var(--sky-700);" href="<?= appUrl ?>?page=Materials&classroom=<?= classroomId ?>&subject=<?= subjectId ?>">📚 8. สื่อการสอนประจำวิชา</a>
+        <a class="btn" href="<?= appUrl ?>?page=Roster&classroom=<?= classroomId ?>&subject=<?= subjectId ?>&pin=<?= pin ?>">🧑‍🎓 1. จัดการรายชื่อนักเรียน</a>
+        <a class="btn" href="<?= appUrl ?>?page=Attendance&classroom=<?= classroomId ?>&subject=<?= subjectId ?>&pin=<?= pin ?>">✅ 2. เช็คชื่อประจำสัปดาห์</a>
+        <a class="btn" href="<?= appUrl ?>?page=AttendanceSummary&classroom=<?= classroomId ?>&subject=<?= subjectId ?>&pin=<?= pin ?>">📅 3. สรุปการเช็คชื่อ</a>
+        <a class="btn" href="<?= appUrl ?>?page=ScoreEntry&classroom=<?= classroomId ?>&subject=<?= subjectId ?>&pin=<?= pin ?>">📝 4. บันทึกคะแนนเก็บ</a>
+        <a class="btn" href="<?= appUrl ?>?page=ScoreSummary&classroom=<?= classroomId ?>&subject=<?= subjectId ?>&pin=<?= pin ?>">📊 5. สรุปภาพรวมคะแนนเก็บ</a>
+        <a class="btn" href="<?= appUrl ?>?page=Affective&classroom=<?= classroomId ?>&subject=<?= subjectId ?>&pin=<?= pin ?>">🌟 6. ให้คะแนนจิตพิสัย</a>
+        <a class="btn success" href="<?= appUrl ?>?page=GrandSummary&classroom=<?= classroomId ?>&subject=<?= subjectId ?>&pin=<?= pin ?>">🏁 7. สรุปรวมทั้งหมด</a>
+        <a class="btn" style="background:var(--sky-700);" href="<?= appUrl ?>?page=Materials&classroom=<?= classroomId ?>&subject=<?= subjectId ?>&pin=<?= pin ?>">📚 8. สื่อการสอนประจำวิชา</a>
       </div>
     </div>
     <? } ?>

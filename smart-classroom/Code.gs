@@ -43,8 +43,15 @@ const CONFIG = {
     'การจัดซื้อ': { page: 'GamePurchasing', title: '🎮 เกมล่าตำแหน่งจัดซื้อ (บทที่ 2)' },
     'การส่งเสริมการตลาด': { page: 'GamePromotion', title: '🎮 เกมสื่อสารพิชิตใจลูกค้า (บทที่ 2)' },
     'การคิดเชิงสร้างสรรค์ทางการตลาด': { page: 'GameCreative', title: '🎮 เกมนักคิดสร้างสรรค์พิชิตตลาด (บทที่ 2)' }
-  }
+  },
+
+  // รหัสผ่านสำหรับหน้าของครู (ทุกหน้ายกเว้นเกม/หน้าดูคะแนนนักเรียน) — เปลี่ยนเป็นของตัวเองก่อนใช้งานจริง!
+  // เป็นการกันคนเผลอ/เด็กแก้ query string ในแถบที่อยู่เข้ามาดูหน้าแก้ไขข้อมูลเฉยๆ ไม่ใช่ระบบความปลอดภัยระดับสูง
+  TEACHER_PIN: 'เปลี่ยนรหัสนี้1234'
 };
+
+// หน้าที่เปิดให้เข้าได้โดยไม่ต้องใส่รหัสผ่านครู (ลิงก์ที่แจกนักเรียนได้ตรงๆ)
+const PUBLIC_PAGES = ['GamePurchasing', 'GamePromotion', 'GameCreative', 'StudentView'];
 
 // ชื่อชีตและหัวคอลัมน์ของแต่ละชีต
 const SHEETS = {
@@ -74,8 +81,28 @@ function doGet(e) {
 
   const page = (e && e.parameter && e.parameter.page) || 'Menu';
   const safePage = ALLOWED_PAGES.indexOf(page) === -1 ? 'Menu' : page;
+  const isPublicPage = PUBLIC_PAGES.indexOf(safePage) !== -1;
+  const pin = (e && e.parameter && e.parameter.pin) || '';
+  const classroomParamRaw = (e && e.parameter && e.parameter.classroom) || '';
+  const subjectParamRaw = (e && e.parameter && e.parameter.subject) || '';
+  const materialParamRaw = (e && e.parameter && e.parameter.material) || '';
 
-  const ctx = resolveContext_(e && e.parameter && e.parameter.classroom, e && e.parameter && e.parameter.subject);
+  // หน้าของครูทุกหน้า (ยกเว้นเกม/หน้าดูคะแนนนักเรียน) ต้องใส่รหัสผ่านให้ตรงก่อน กันเด็กแก้ query string เข้ามาดู/แก้ข้อมูลเฉยๆ
+  if (!isPublicPage && pin !== CONFIG.TEACHER_PIN) {
+    const lockTmpl = HtmlService.createTemplateFromFile('Locked');
+    lockTmpl.config = CONFIG;
+    lockTmpl.appUrl = ScriptApp.getService().getUrl();
+    lockTmpl.page = safePage;
+    lockTmpl.classroomParam = classroomParamRaw;
+    lockTmpl.subjectParam = subjectParamRaw;
+    lockTmpl.wrongPin = pin !== '';
+    return lockTmpl.evaluate()
+      .setTitle(CONFIG.APP_TITLE)
+      .addMetaTag('viewport', 'width=device-width, initial-scale=1')
+      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+  }
+
+  const ctx = resolveContext_(classroomParamRaw, subjectParamRaw);
 
   const tmpl = HtmlService.createTemplateFromFile(safePage);
   tmpl.config = CONFIG;
@@ -86,9 +113,9 @@ function doGet(e) {
   tmpl.subjectId = ctx.subjectId;
   tmpl.classroom = ctx.classroom;
   tmpl.subject = ctx.subject;
-  tmpl.materialId = (e && e.parameter && e.parameter.material) || '';
-  const rawClassroomParam = (e && e.parameter && e.parameter.classroom) || '';
-  tmpl.classroomLocked = !!(rawClassroomParam && ctx.classrooms.some(function (c) { return c.id === String(rawClassroomParam); }));
+  tmpl.materialId = materialParamRaw;
+  tmpl.pin = isPublicPage ? '' : pin;
+  tmpl.classroomLocked = !!(classroomParamRaw && ctx.classrooms.some(function (c) { return c.id === String(classroomParamRaw); }));
 
   return tmpl.evaluate()
     .setTitle(CONFIG.APP_TITLE)
