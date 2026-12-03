@@ -262,9 +262,10 @@ function computeWeekDate_(startDateStr, weekNo) {
 // รายละเอียดสัปดาห์ทั้งหมดของห้องเรียนหนึ่ง (ใช้ในหน้าเช็คชื่อ/ตั้งค่าห้องเรียน)
 function getClassroomWeeks(classroomId) {
   const c = listClassrooms().find(function (x) { return x.id === String(classroomId); });
-  if (!c || !c.startDate) return { weeks: [], classroom: c || null };
+  if (!c) return { weeks: [], classroom: null };
+  // วันที่คำนวณนี้เป็นแค่ตัวเลขสัปดาห์ไว้ไล่ลำดับ ไม่ได้บังคับว่าต้องเช็คชื่อวันนั้นจริง (ครูพิมพ์วันที่จริงเองตอนเช็คชื่อได้เสมอ)
   const weeks = [];
-  for (let w = 1; w <= c.weeks; w++) weeks.push({ week: w, date: computeWeekDate_(c.startDate, w) });
+  for (let w = 1; w <= c.weeks; w++) weeks.push({ week: w, date: c.startDate ? computeWeekDate_(c.startDate, w) : '' });
   return { weeks: weeks, classroom: c };
 }
 
@@ -589,9 +590,10 @@ function getAttendanceSessions(classroomId, subjectId) {
   const sessions = [];
   weekInfo.weeks.forEach(function (w) {
     for (let k = 1; k <= schedule.sessionsPerWeek; k++) {
+      // ไม่ใส่วันที่ไว้ในป้ายกำกับ เพื่อไม่ให้ดูเหมือนบังคับว่าต้องตรงวันนั้น — ครูเลือก/พิมพ์วันที่จริงเองตอนเช็คชื่อ
       const label = schedule.sessionsPerWeek > 1
-        ? ('สัปดาห์ที่ ' + w.week + ' ครั้งที่ ' + k + ' (' + w.date + ')')
-        : ('สัปดาห์ที่ ' + w.week + ' (' + w.date + ')');
+        ? ('สัปดาห์ที่ ' + w.week + ' ครั้งที่ ' + k)
+        : ('สัปดาห์ที่ ' + w.week);
       sessions.push({ week: w.week, sessionInWeek: k, date: w.date, label: label });
     }
   });

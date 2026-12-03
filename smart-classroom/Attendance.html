@@ -31,7 +31,7 @@
 
     <div class="card">
       <h2>เช็คชื่อ</h2>
-      <div class="sub">เลือกครั้งที่เรียน (วันที่เติมให้อัตโนมัติตามวันเริ่มเทอม แก้ไขเองได้) แล้วกดสถานะของนักเรียนแต่ละคน หากเช็คชื่อครั้งนี้ไว้แล้ว ระบบจะดึงข้อมูลเดิมมาให้แก้ไขได้</div>
+      <div class="sub">เลือกครั้งที่เรียน แล้วเลือกวันที่จริงที่สอนด้วยตัวเอง (ระบบไม่เดาวันที่ให้ เพราะบางวิชาอาจไม่ได้เรียนตรงตามสัปดาห์ปฏิทินเป๊ะทุกครั้ง) จากนั้นกดสถานะของนักเรียนแต่ละคน — หากเช็คชื่อครั้งนี้ไว้แล้ว ระบบจะดึงวันที่และสถานะเดิมมาให้แก้ไขได้</div>
       <div class="row">
         <label>ครั้งที่เรียน</label>
         <select id="session-select"></select>
@@ -103,7 +103,8 @@
     var idx = Number(document.getElementById('session-select').value);
     var sess = sessionsList[idx];
     if (!sess) return;
-    document.getElementById('date-input').value = sess.date;
+    // ไม่เดาวันที่ให้ — ครูเลือก/พิมพ์วันที่จริงเอง ยกเว้นเคยบันทึกครั้งนี้ไว้แล้วก็จะดึงวันที่เดิมที่เคยกรอกมาให้
+    document.getElementById('date-input').value = '';
     runServer('getAttendanceForSession', [CLASSROOM_ID, SUBJECT_ID, sess.week, sess.sessionInWeek]).then(function (map) {
       current = {};
       roster.forEach(function (s) {
@@ -168,7 +169,8 @@
       var idx = Number(document.getElementById('session-select').value);
       var sess = sessionsList[idx];
       var dateStr = document.getElementById('date-input').value;
-      if (!sess) { showToast('ไม่มีครั้งเรียนให้บันทึก กรุณาตั้งวันเริ่มเทอมก่อน', 'err'); return; }
+      if (!sess) { showToast('ไม่มีครั้งเรียนให้บันทึก', 'err'); return; }
+      if (!dateStr) { showToast('กรุณาเลือกวันที่ก่อนบันทึก', 'err'); return; }
       var missing = roster.filter(function (s) { return !current[s.no] || !current[s.no].status; });
       if (missing.length) {
         if (!confirm('ยังไม่ได้เลือกสถานะของ ' + missing.length + ' คน จะบันทึกเฉพาะคนที่เลือกสถานะแล้วใช่หรือไม่?')) return;
