@@ -18,11 +18,23 @@
     <? } else { ?>
 
     <div class="card">
-      <h2>เช็คชื่อประจำสัปดาห์ — <?= classroom.name ?> · <?= subject.name ?></h2>
-      <div class="sub">เลือกสัปดาห์ (วันที่เติมให้อัตโนมัติตามวันเริ่มเทอม แก้ไขเองได้) แล้วกดสถานะของนักเรียนแต่ละคน หากเช็คชื่อสัปดาห์นี้ไว้แล้ว ระบบจะดึงข้อมูลเดิมมาให้แก้ไขได้</div>
+      <h2>ตารางเรียนวิชานี้ — <?= classroom.name ?> · <?= subject.name ?></h2>
+      <div class="sub">ถ้าวิชานี้เรียนมากกว่า 1 ครั้งต่อสัปดาห์ (เช่น เรียน 2 ครั้ง ครั้งละ 2 ชั่วโมงในวันเดียวกัน) ตั้งค่าที่นี่ครั้งเดียว ระบบจะแยกช่องเช็คชื่อให้แต่ละครั้งและคิด % เข้าเรียนถ่วงน้ำหนักตามชั่วโมงให้อัตโนมัติ</div>
       <div class="row">
-        <label>สัปดาห์ที่</label>
-        <select id="week-select"></select>
+        <label>เรียนสัปดาห์ละ</label>
+        <input type="number" id="sch-sessions" min="1" value="1" style="width:70px;"> <span class="sub" style="margin:0;">ครั้ง</span>
+        <label style="margin-left:10px;">ครั้งละ</label>
+        <input type="number" id="sch-hours" min="1" value="1" style="width:70px;"> <span class="sub" style="margin:0;">ชั่วโมง</span>
+        <button class="btn secondary" id="sch-save">💾 บันทึกตารางเรียน</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>เช็คชื่อ</h2>
+      <div class="sub">เลือกครั้งที่เรียน (วันที่เติมให้อัตโนมัติตามวันเริ่มเทอม แก้ไขเองได้) แล้วกดสถานะของนักเรียนแต่ละคน หากเช็คชื่อครั้งนี้ไว้แล้ว ระบบจะดึงข้อมูลเดิมมาให้แก้ไขได้</div>
+      <div class="row">
+        <label>ครั้งที่เรียน</label>
+        <select id="session-select"></select>
         <label>วันที่</label>
         <input type="date" id="date-input">
         <button class="btn secondary" id="mark-all-present">✅ ทำเครื่องหมาย "มา" ทั้งหมด</button>
@@ -63,28 +75,36 @@
   var roster = [];
   var statuses = <?!= JSON.stringify(config.STATUSES) ?>;
   var current = {};
-  var weekDates = {};
+  var sessionsList = [];
 
-  function loadWeeks() {
-    return runServer('getClassroomWeeks', [CLASSROOM_ID]).then(function (info) {
-      var sel = document.getElementById('week-select');
-      if (!info.weeks.length) {
-        document.getElementById('no-weeks-hint').style.display = 'block';
-        return;
-      }
-      weekDates = {};
-      sel.innerHTML = info.weeks.map(function (w) {
-        weekDates[w.week] = w.date;
-        return '<option value="' + w.week + '">สัปดาห์ที่ ' + w.week + ' (' + w.date + ')</option>';
-      }).join('');
-      sel.onchange = loadWeek;
+  function loadSchedule() {
+    return runServer('getSchedule', [CLASSROOM_ID, SUBJECT_ID]).then(function (sch) {
+      document.getElementById('sch-sessions').value = sch.sessionsPerWeek;
+      document.getElementById('sch-hours').value = sch.hoursPerSession;
     });
   }
 
-  function loadWeek() {
-    var week = document.getElementById('week-select').value;
-    document.getElementById('date-input').value = weekDates[week] || '';
-    runServer('getAttendanceForWeek', [CLASSROOM_ID, SUBJECT_ID, week]).then(function (map) {
+  function loadSessions() {
+    return runServer('getAttendanceSessions', [CLASSROOM_ID, SUBJECT_ID]).then(function (info) {
+      var sel = document.getElementById('session-select');
+      sessionsList = info.sessions;
+      if (!sessionsList.length) {
+        document.getElementById('no-weeks-hint').style.display = 'block';
+        return;
+      }
+      sel.innerHTML = sessionsList.map(function (s, i) {
+        return '<option value="' + i + '">' + s.label + '</option>';
+      }).join('');
+      sel.onchange = loadSession;
+    });
+  }
+
+  function loadSession() {
+    var idx = Number(document.getElementById('session-select').value);
+    var sess = sessionsList[idx];
+    if (!sess) return;
+    document.getElementById('date-input').value = sess.date;
+    runServer('getAttendanceForSession', [CLASSROOM_ID, SUBJECT_ID, sess.week, sess.sessionInWeek]).then(function (map) {
       current = {};
       roster.forEach(function (s) {
         var existing = map[s.no];
@@ -127,6 +147,15 @@
   }
 
   if (CLASSROOM_ID && SUBJECT_ID) {
+    document.getElementById('sch-save').onclick = function () {
+      var sessions = document.getElementById('sch-sessions').value;
+      var hours = document.getElementById('sch-hours').value;
+      runServer('saveSchedule', [CLASSROOM_ID, SUBJECT_ID, sessions, hours], { button: document.getElementById('sch-save') }).then(function () {
+        showToast('บันทึกตารางเรียนแล้ว', 'ok');
+        loadSessions().then(function () { loadSession(); });
+      });
+    };
+
     document.getElementById('mark-all-present').onclick = function () {
       roster.forEach(function (s) {
         if (!current[s.no]) current[s.no] = { status: '', note: '' };
@@ -136,9 +165,10 @@
     };
 
     document.getElementById('save-btn').onclick = function () {
-      var week = document.getElementById('week-select').value;
+      var idx = Number(document.getElementById('session-select').value);
+      var sess = sessionsList[idx];
       var dateStr = document.getElementById('date-input').value;
-      if (!week) { showToast('ไม่มีสัปดาห์ให้บันทึก กรุณาตั้งวันเริ่มเทอมก่อน', 'err'); return; }
+      if (!sess) { showToast('ไม่มีครั้งเรียนให้บันทึก กรุณาตั้งวันเริ่มเทอมก่อน', 'err'); return; }
       var missing = roster.filter(function (s) { return !current[s.no] || !current[s.no].status; });
       if (missing.length) {
         if (!confirm('ยังไม่ได้เลือกสถานะของ ' + missing.length + ' คน จะบันทึกเฉพาะคนที่เลือกสถานะแล้วใช่หรือไม่?')) return;
@@ -146,16 +176,17 @@
       var records = roster
         .filter(function (s) { return current[s.no] && current[s.no].status; })
         .map(function (s) { return { no: s.no, name: s.name, status: current[s.no].status, note: current[s.no].note || '' }; });
-      runServer('saveAttendance', [CLASSROOM_ID, SUBJECT_ID, week, dateStr, records], { button: document.getElementById('save-btn') }).then(function (res) {
+      runServer('saveAttendance', [CLASSROOM_ID, SUBJECT_ID, sess.week, sess.sessionInWeek, dateStr, records], { button: document.getElementById('save-btn') }).then(function (res) {
         showToast('บันทึกการเช็คชื่อแล้ว (' + res.saved + ' คน)', 'ok');
-        document.getElementById('save-info').textContent = 'บันทึกล่าสุด: สัปดาห์ที่ ' + week + ' วันที่ ' + dateStr;
+        document.getElementById('save-info').textContent = 'บันทึกล่าสุด: ' + sess.label;
       });
     };
 
-    loadWeeks().then(function () {
+    loadSchedule();
+    loadSessions().then(function () {
       runServer('getRoster', [CLASSROOM_ID]).then(function (data) {
         roster = data;
-        loadWeek();
+        loadSession();
       });
     });
   }

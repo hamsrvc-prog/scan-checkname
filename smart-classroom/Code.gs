@@ -51,7 +51,9 @@ const SHEETS = {
   CLASSROOM: { name: 'ห้องเรียน', headers: ['รหัสห้อง', 'ชื่อห้องเรียน', 'ระดับ', 'จำนวนสัปดาห์', 'วันเริ่มเทอม'] },
   SUBJECT: { name: 'รายวิชา', headers: ['รหัสวิชา', 'ชื่อวิชา'] },
   ROSTER: { name: 'รายชื่อนักเรียน', headers: ['รหัสห้อง', 'เลขที่', 'รหัสนักศึกษา', 'ชื่อ-นามสกุล', 'ชื่อเล่น', 'หมายเหตุ'] },
-  ATTEND: { name: 'เช็คชื่อ', headers: ['รหัสห้อง', 'รหัสวิชา', 'บันทึกเมื่อ', 'สัปดาห์ที่', 'วันที่', 'เลขที่', 'ชื่อ-นามสกุล', 'สถานะ', 'หมายเหตุ'] },
+  // 'ครั้งที่ในสัปดาห์' และ 'ชั่วโมง' ต่อท้าย (ไม่แทรกกลาง) เพื่อไม่ให้ข้อมูลเช็คชื่อเก่าที่มีอยู่แล้วเลื่อนคอลัมน์ผิด
+  ATTEND: { name: 'เช็คชื่อ', headers: ['รหัสห้อง', 'รหัสวิชา', 'บันทึกเมื่อ', 'สัปดาห์ที่', 'วันที่', 'เลขที่', 'ชื่อ-นามสกุล', 'สถานะ', 'หมายเหตุ', 'ครั้งที่ในสัปดาห์', 'ชั่วโมง'] },
+  SCHEDULE: { name: 'ตารางเรียน', headers: ['รหัสห้อง', 'รหัสวิชา', 'ครั้งต่อสัปดาห์', 'ชั่วโมงต่อครั้ง'] },
   SCORE: { name: 'บันทึกคะแนน', headers: ['รหัสห้อง', 'รหัสวิชา', 'บันทึกเมื่อ', 'รายการ', 'เลขที่', 'ชื่อ-นามสกุล', 'ได้', 'เต็ม', 'หมายเหตุ'] },
   AFFECT: { name: 'จิตพิสัย', headers: ['รหัสห้อง', 'รหัสวิชา', 'บันทึกเมื่อ', 'รายการ', 'เลขที่', 'ชื่อ-นามสกุล', 'คะแนน', 'หมายเหตุ'] },
   EXAM: { name: 'คะแนนสอบ', headers: ['รหัสห้อง', 'รหัสวิชา', 'เลขที่', 'ชื่อ-นามสกุล', 'กลางภาค', 'ปลายภาค', 'บันทึกเมื่อ'] },
@@ -546,16 +548,68 @@ function extractDriveId_(input) {
 }
 
 // ============================================================
-// 6) เช็คชื่อ (Attendance) — แยกตาม (ห้องเรียน, รายวิชา)
+// 6) ตารางเรียน (Schedule) + เช็คชื่อ (Attendance) — แยกตาม (ห้องเรียน, รายวิชา)
+//    วิชาหนึ่งอาจเรียนมากกว่า 1 ครั้งต่อสัปดาห์ (เช่น สัปดาห์ละ 2 ครั้ง ครั้งละ 2 ชั่วโมงในวันเดียวกัน)
+//    จึงเช็คชื่อเป็นราย "ครั้งที่เรียน" ภายในแต่ละสัปดาห์ และคิด % เข้าเรียนถ่วงน้ำหนักด้วยจำนวนชั่วโมง
 // ============================================================
-function saveAttendance(classroomId, subjectId, week, dateStr, records) {
+function getSchedule(classroomId, subjectId) {
+  const rows = readSheetAsObjects_('SCHEDULE').filter(function (r) {
+    return String(r['รหัสห้อง']) === String(classroomId) && String(r['รหัสวิชา']) === String(subjectId);
+  });
+  if (!rows.length) return { sessionsPerWeek: 1, hoursPerSession: 1 };
+  const r = rows[0];
+  return {
+    sessionsPerWeek: Math.max(1, Math.round(Number(r['ครั้งต่อสัปดาห์']) || 1)),
+    hoursPerSession: Math.max(1, Number(r['ชั่วโมงต่อครั้ง']) || 1)
+  };
+}
+
+function saveSchedule(classroomId, subjectId, sessionsPerWeek, hoursPerSession) {
+  const sheet = getSheet_('SCHEDULE');
+  const sessions = Math.max(1, Math.round(Number(sessionsPerWeek) || 1));
+  const hours = Math.max(1, Number(hoursPerSession) || 1);
+  const lastRow = sheet.getLastRow();
+  if (lastRow >= 2) {
+    const values = sheet.getRange(2, 1, lastRow - 1, 2).getValues();
+    for (let i = 0; i < values.length; i++) {
+      if (String(values[i][0]) === String(classroomId) && String(values[i][1]) === String(subjectId)) {
+        sheet.getRange(i + 2, 3, 1, 2).setValues([[sessions, hours]]);
+        return { ok: true };
+      }
+    }
+  }
+  sheet.appendRow([classroomId, subjectId, sessions, hours]);
+  return { ok: true };
+}
+
+// รายการ "ครั้งที่เรียน" ทั้งหมดของวิชานี้ในห้องนี้ตลอดเทอม (สัปดาห์ x จำนวนครั้งต่อสัปดาห์)
+function getAttendanceSessions(classroomId, subjectId) {
+  const weekInfo = getClassroomWeeks(classroomId);
+  const schedule = getSchedule(classroomId, subjectId);
+  const sessions = [];
+  weekInfo.weeks.forEach(function (w) {
+    for (let k = 1; k <= schedule.sessionsPerWeek; k++) {
+      const label = schedule.sessionsPerWeek > 1
+        ? ('สัปดาห์ที่ ' + w.week + ' ครั้งที่ ' + k + ' (' + w.date + ')')
+        : ('สัปดาห์ที่ ' + w.week + ' (' + w.date + ')');
+      sessions.push({ week: w.week, sessionInWeek: k, date: w.date, label: label });
+    }
+  });
+  return { sessions: sessions, schedule: schedule, classroom: weekInfo.classroom };
+}
+
+function saveAttendance(classroomId, subjectId, week, sessionInWeek, dateStr, records) {
   const sheet = getSheet_('ATTEND');
+  const session = Math.max(1, Math.round(Number(sessionInWeek) || 1));
   removeRowsWhere_(sheet, SHEETS.ATTEND.headers, function (obj) {
-    return String(obj['รหัสห้อง']) === String(classroomId) && String(obj['รหัสวิชา']) === String(subjectId) && Number(obj['สัปดาห์ที่']) === Number(week);
+    const rowSession = Math.max(1, Math.round(Number(obj['ครั้งที่ในสัปดาห์']) || 1));
+    return String(obj['รหัสห้อง']) === String(classroomId) && String(obj['รหัสวิชา']) === String(subjectId)
+      && Number(obj['สัปดาห์ที่']) === Number(week) && rowSession === session;
   });
   const ts = nowStr_();
+  const hours = getSchedule(classroomId, subjectId).hoursPerSession;
   const rows = records.map(function (r) {
-    return [classroomId, subjectId, ts, week, dateStr, r.no, r.name, r.status, r.note || ''];
+    return [classroomId, subjectId, ts, week, dateStr, r.no, r.name, r.status, r.note || '', session, hours];
   });
   if (rows.length) {
     sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, SHEETS.ATTEND.headers.length).setValues(rows);
@@ -563,9 +617,12 @@ function saveAttendance(classroomId, subjectId, week, dateStr, records) {
   return { ok: true, saved: rows.length };
 }
 
-function getAttendanceForWeek(classroomId, subjectId, week) {
+function getAttendanceForSession(classroomId, subjectId, week, sessionInWeek) {
+  const session = Math.max(1, Math.round(Number(sessionInWeek) || 1));
   const rows = readSheetAsObjects_('ATTEND').filter(function (r) {
-    return String(r['รหัสห้อง']) === String(classroomId) && String(r['รหัสวิชา']) === String(subjectId) && Number(r['สัปดาห์ที่']) === Number(week);
+    const rowSession = Math.max(1, Math.round(Number(r['ครั้งที่ในสัปดาห์']) || 1));
+    return String(r['รหัสห้อง']) === String(classroomId) && String(r['รหัสวิชา']) === String(subjectId)
+      && Number(r['สัปดาห์ที่']) === Number(week) && rowSession === session;
   });
   const map = {};
   rows.forEach(function (r) { map[Number(r['เลขที่'])] = { status: r['สถานะ'], note: r['หมายเหตุ'], date: fmtDate_(r['วันที่']) }; });
@@ -574,34 +631,42 @@ function getAttendanceForWeek(classroomId, subjectId, week) {
 
 function getAttendanceSummary(classroomId, subjectId) {
   const roster = getRoster(classroomId);
-  const info = getClassroomWeeks(classroomId);
-  const weeks = info.weeks.map(function (w) { return w.week; });
+  const sessionInfo = getAttendanceSessions(classroomId, subjectId);
+  const sessions = sessionInfo.sessions;
+  const defaultHours = sessionInfo.schedule.hoursPerSession;
   const all = readSheetAsObjects_('ATTEND').filter(function (r) {
     return String(r['รหัสห้อง']) === String(classroomId) && String(r['รหัสวิชา']) === String(subjectId);
   });
 
-  const byStudentWeek = {};
+  const byStudentSession = {};
   all.forEach(function (r) {
     const no = Number(r['เลขที่']);
-    if (!byStudentWeek[no]) byStudentWeek[no] = {};
-    byStudentWeek[no][Number(r['สัปดาห์ที่'])] = r['สถานะ'];
+    const sess = Math.max(1, Math.round(Number(r['ครั้งที่ในสัปดาห์']) || 1));
+    const key = Number(r['สัปดาห์ที่']) + '-' + sess;
+    if (!byStudentSession[no]) byStudentSession[no] = {};
+    byStudentSession[no][key] = { status: r['สถานะ'], hours: Number(r['ชั่วโมง']) || defaultHours };
   });
 
   const result = roster.map(function (s) {
-    const weekStatus = {};
+    const sessionStatus = {};
     let present = 0, absent = 0, leave = 0, late = 0, checked = 0;
-    weeks.forEach(function (w) {
-      const st = (byStudentWeek[s.no] || {})[w] || '';
-      weekStatus[w] = st;
+    let presentHours = 0, checkedHours = 0;
+    sessions.forEach(function (sess) {
+      const key = sess.week + '-' + sess.sessionInWeek;
+      const rec = (byStudentSession[s.no] || {})[key];
+      const st = rec ? rec.status : '';
+      sessionStatus[key] = st;
       if (st) {
         checked++;
-        if (st === 'มา') present++;
+        const h = (rec && rec.hours) || defaultHours;
+        checkedHours += h;
+        if (st === 'มา') { present++; presentHours += h; }
         else if (st === 'ขาด') absent++;
         else if (st === 'ลา') leave++;
-        else if (st === 'สาย') late++;
+        else if (st === 'สาย') { late++; presentHours += h; }
       }
     });
-    const percent = checked > 0 ? Math.round(((present + late) / checked) * 1000) / 10 : null;
+    const percent = checkedHours > 0 ? Math.round((presentHours / checkedHours) * 1000) / 10 : null;
     let flag = '';
     if (percent !== null) {
       if (percent < CONFIG.ATTEND_RISK) flag = 'เสี่ยง';
@@ -610,12 +675,13 @@ function getAttendanceSummary(classroomId, subjectId) {
     }
     return {
       no: s.no, name: s.name, nick: s.nick,
-      weekStatus: weekStatus,
+      sessionStatus: sessionStatus,
       present: present, absent: absent, leave: leave, late: late, checked: checked,
+      presentHours: presentHours, checkedHours: checkedHours,
       percent: percent, flag: flag
     };
   });
-  return { weeks: weeks, weekDates: info.weeks, students: result };
+  return { sessions: sessions, schedule: sessionInfo.schedule, students: result };
 }
 
 // ============================================================

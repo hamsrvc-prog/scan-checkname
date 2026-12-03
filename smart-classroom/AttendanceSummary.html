@@ -18,7 +18,7 @@
 
     <div class="card">
       <h2>สรุปการเช็คชื่อ — <?= classroom.name ?> · <?= subject.name ?></h2>
-      <div class="sub">% เข้าเรียน คำนวณจาก (มา + สาย) ÷ จำนวนสัปดาห์ที่เช็คชื่อแล้ว ของนักเรียนแต่ละคน (ทั้งหมด <?= classroom.weeks ?> สัปดาห์ เริ่ม <?= classroom.startDate || '-' ?>)</div>
+      <div class="sub" id="header-sub">% เข้าเรียน คำนวณถ่วงน้ำหนักตามจำนวนชั่วโมงที่เช็คชื่อแล้วของนักเรียนแต่ละคน (ทั้งหมด <?= classroom.weeks ?> สัปดาห์ เริ่ม <?= classroom.startDate || '-' ?>)</div>
       <div class="table-scroll">
         <table class="grid" id="summary-table">
           <thead><tr><td colspan="99" class="empty">กำลังโหลด...</td></tr></thead>
@@ -56,26 +56,35 @@
   if (CLASSROOM_ID && SUBJECT_ID) {
     runServer('getAttendanceSummary', [CLASSROOM_ID, SUBJECT_ID]).then(function (data) {
       var table = document.getElementById('summary-table');
+      var multiSession = data.schedule.sessionsPerWeek > 1;
+      document.getElementById('header-sub').textContent =
+        'วิชานี้เรียนสัปดาห์ละ ' + data.schedule.sessionsPerWeek + ' ครั้ง ครั้งละ ' + data.schedule.hoursPerSession +
+        ' ชั่วโมง · % เข้าเรียนคำนวณถ่วงน้ำหนักตามจำนวนชั่วโมงที่เช็คชื่อแล้วของนักเรียนแต่ละคน';
       if (!data.students.length) {
         table.querySelector('thead').innerHTML = '<tr><td class="empty">ยังไม่มีรายชื่อนักเรียน</td></tr>';
         return;
       }
       var thead = '<tr><th>เลขที่</th><th style="text-align:left;">ชื่อ-นามสกุล</th>' +
-        data.weeks.map(function (w) { return '<th>สัปดาห์ ' + w + '</th>'; }).join('') +
-        '<th>มา</th><th>ขาด</th><th>ลา</th><th>สาย</th><th>% เข้าเรียน</th><th>สถานะ</th></tr>';
+        data.sessions.map(function (sess) {
+          var short = multiSession ? (sess.week + '.' + sess.sessionInWeek) : String(sess.week);
+          return '<th title="' + sess.label + '">' + short + '</th>';
+        }).join('') +
+        '<th>มา</th><th>ขาด</th><th>ลา</th><th>สาย</th><th>ชม.เข้าเรียน</th><th>% เข้าเรียน</th><th>สถานะ</th></tr>';
       table.querySelector('thead').innerHTML = thead;
 
       var rows = data.students.map(function (s) {
-        var weekCells = data.weeks.map(function (w) {
-          var st = s.weekStatus[w];
+        var sessCells = data.sessions.map(function (sess) {
+          var key = sess.week + '-' + sess.sessionInWeek;
+          var st = s.sessionStatus[key];
           if (!st) return '<td style="color:#bbb;">–</td>';
           return '<td style="background:' + statusColor[st] + '22;color:' + statusColor[st] + ';font-weight:700;">' + st + '</td>';
         }).join('');
         return '<tr>' +
           '<td>' + s.no + '</td>' +
           '<td class="name-cell">' + escapeHtml(s.name) + '</td>' +
-          weekCells +
+          sessCells +
           '<td>' + s.present + '</td><td>' + s.absent + '</td><td>' + s.leave + '</td><td>' + s.late + '</td>' +
+          '<td>' + s.presentHours + '/' + s.checkedHours + '</td>' +
           '<td><b>' + (s.percent === null ? '–' : s.percent + '%') + '</b></td>' +
           '<td>' + flagPill(s.flag) + '</td>' +
           '</tr>';
